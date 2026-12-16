@@ -1,6 +1,7 @@
 //! Local state server on 127.0.0.1:47821.
 //!
 //!   POST /state  {"source":"code"|"chat","state":"coding","detail":"main.rs"}
+//!                optional: "session", "event", "tool", "tool_use_id" (session and agent counts)
 //!   GET  /state  current state (diagnostics)
 //!   GET  /health
 //!
@@ -37,6 +38,15 @@ struct Payload {
     /// Bundle id of the host app (macOS), used to dismiss review/attention on focus.
     #[serde(default)]
     app: Option<String>,
+    /// Claude Code session id and hook details, used to count sessions and sub-agents.
+    #[serde(default)]
+    session: Option<String>,
+    #[serde(default)]
+    event: Option<String>,
+    #[serde(default)]
+    tool: Option<String>,
+    #[serde(default)]
+    tool_use_id: Option<String>,
 }
 
 async fn post_state(State(app): State<AppHandle>, Json(p): Json<Payload>) -> StatusCode {
@@ -44,7 +54,13 @@ async fn post_state(State(app): State<AppHandle>, Json(p): Json<Payload>) -> Sta
         Source::Code => "code",
         Source::Chat => "chat",
     };
-    if crate::state::apply_full(&app, source, &p.state, p.detail, None, p.app) {
+    let meta = crate::state::Meta {
+        session: p.session,
+        event: p.event,
+        tool: p.tool,
+        tool_use_id: p.tool_use_id,
+    };
+    if crate::state::apply_meta(&app, source, &p.state, p.detail, None, p.app, &meta) {
         StatusCode::NO_CONTENT
     } else {
         StatusCode::BAD_REQUEST

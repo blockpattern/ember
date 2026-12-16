@@ -1,5 +1,6 @@
 //! Shared pet state: current source/state/detail, persisted settings, idle timers.
 
+use crate::sessions::{self, Tracker};
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -47,6 +48,19 @@ pub enum Corner {
     TopLeft,
 }
 
+/// How much status text Ember shows next to the character.
+#[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum StatusText {
+    /// A short label whenever the state changes, plus the hover card.
+    #[default]
+    Auto,
+    /// Nothing until the mouse is over the character.
+    Hover,
+    /// No text at all: the animations speak for themselves.
+    Off,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -56,7 +70,10 @@ pub struct Settings {
     pub always_on_top: bool,
     pub locked: bool,
     pub click_through: bool,
-    pub bubble: bool,
+    pub status_text: StatusText,
+    /// Legacy on/off flag from v0.1.0; migrated into `status_text` on load.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bubble: Option<bool>,
     pub hidden: bool,
     /// Last physical window position (set when the user drags or snaps).
     pub pos: Option<(i32, i32)>,
@@ -77,12 +94,24 @@ impl Default for Settings {
             always_on_top: true,
             locked: false,
             click_through: false,
-            bubble: true,
+            status_text: StatusText::Auto,
+            bubble: None,
             hidden: false,
             pos: None,
             onboarded: false,
             code_connected: false,
             hide_details: false,
+        }
+    }
+}
+
+impl Settings {
+    /// Fold settings saved by older versions into the current shape.
+    pub fn migrate(&mut self) {
+        if let Some(on) = self.bubble.take() {
+            if !on {
+                self.status_text = StatusText::Off;
+            }
         }
     }
 }
@@ -100,6 +129,10 @@ pub struct Inner {
     /// App the current event came from (bundle id), and when it first became frontmost.
     pub host: Option<String>,
     pub focus_since: Option<Instant>,
+    /// Sessions / sub-agents / unreviewed work, from hook metadata.
+    pub tracker: Tracker,
+    /// Menu preview of the crew of mini Embers: (count, until).
+    pub preview_agents: Option<(u32, Instant)>,
 }
 
 pub struct Shared(pub Mutex<Inner>);
@@ -117,6 +150,8 @@ impl Shared {
             last_chat: None,
             host: None,
             focus_since: None,
+            tracker: Tracker::default(),
+            preview_agents: None,
         }))
     }
     pub fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -131,12 +166,18 @@ pub struct StatePayload {
     pub detail: Option<String>,
     /// Only set by the Preview menu (e.g. idle -> "bed").
     pub variant: Option<String>,
+    /// Sub-agents running right now.
+    pub agents: u32,
+    /// Sessions working on a reply right now.
+    pub working: u32,
+    /// Finished sessions you have not looked at yet.
+    pub review: u32,
 }
 
 #[derive(Clone, Serialize)]
 pub struct ConfigPayload {
     pub paused: bool,
-    pub bubble: bool,
+    pub status_text: StatusText,
     pub locked: bool,
     pub size: u32,
     pub corner: Corner,
@@ -202,6 +243,27 @@ pub fn apply_full(
     variant: Option<String>,
     host: Option<String>,
 ) -> bool {
+    apply_meta(app, source, state, detail, variant, host, &Meta::default())
+}
+
+/// Extra facts about an event that let Ember count sessions and sub-agents.
+#[derive(Default, Clone)]
+pub struct Meta {
+    pub session: Option<String>,
+    pub event: Option<String>,
+    pub tool: Option<String>,
+    pub tool_use_id: Option<String>,
+}
+
+pub fn apply_meta(
+    app: &AppHandle,
+    source: &str,
+    state: &str,
+    detail: Option<String>,
+    variant: Option<String>,
+    host: Option<String>,
+    meta: &Meta,
+) -> bool {
     let mut state = state.trim().to_lowercase();
     let mut variant = variant;
     if state == "sleeping" {
@@ -211,10 +273,26 @@ pub fn apply_full(
     if !STATES.contains(&state.as_str()) {
         return false;
     }
-    let detail = detail.map(|d| clip(&d, 80)).filter(|d| !d.is_empty());
+    let mut detail = detail.map(|d| clip(&d, 80)).filter(|d| !d.is_empty());
     let payload = {
         let sh = app.state::<Shared>();
         let mut g = sh.lock();
+        let agent_ended = g.tracker.record(
+            sessions::Event {
+                source,
+                state: &state,
+                session: meta.session.as_deref(),
+                event: meta.event.as_deref(),
+                tool: meta.tool.as_deref(),
+                tool_use_id: meta.tool_use_id.as_deref(),
+            },
+            Instant::now(),
+        );
+        // One agent finished but others still run: the main loop is still waiting on them.
+        if agent_ended && state == "thinking" && g.tracker.counts().agents > 0 {
+            state = "delegating".into();
+            detail = None;
+        }
         g.source = source.to_string();
         g.state = state;
         g.detail = if g.settings.hide_details {
@@ -247,11 +325,19 @@ pub fn apply_full(
 }
 
 fn payload_of(g: &Inner) -> StatePayload {
+    let c = g.tracker.counts();
+    let agents = match g.preview_agents {
+        Some((n, until)) if Instant::now() < until => n,
+        _ => c.agents,
+    };
     StatePayload {
         source: g.source.clone(),
         state: g.state.clone(),
         detail: g.detail.clone(),
         variant: None,
+        agents,
+        working: c.working,
+        review: c.review,
     }
 }
 
@@ -263,7 +349,7 @@ fn publish(app: &AppHandle, p: &StatePayload) {
 pub fn config_of(s: &Settings) -> ConfigPayload {
     ConfigPayload {
         paused: s.paused,
-        bubble: s.bubble,
+        status_text: s.status_text,
         locked: s.locked,
         size: s.size,
         corner: s.corner,
@@ -328,6 +414,15 @@ fn step(app: &AppHandle) {
             g.detail = None;
             payload_of(&g)
         });
+        if changed.is_some() && cur == "review" {
+            g.tracker.ack();
+        }
+        let preview_over = g.preview_agents.is_some_and(|(_, t)| Instant::now() >= t);
+        if preview_over {
+            g.preview_agents = None;
+        }
+        let pruned = g.tracker.prune(Instant::now());
+        let changed = changed.or_else(|| (pruned || preview_over).then(|| payload_of(&g)));
         let to_save = if g.dirty {
             g.dirty = false;
             Some(g.settings.clone())
@@ -342,6 +437,26 @@ fn step(app: &AppHandle) {
     if let Some(s) = to_save {
         crate::ui::save_settings(app, &s);
     }
+}
+
+/// The user has looked at the finished work (clicked the pet, or came back to the app).
+pub fn acknowledge(app: &AppHandle) {
+    app.state::<Shared>().lock().tracker.ack();
+}
+
+/// Show `n` mini Embers for a few seconds (Preview menu).
+pub fn preview_agents(app: &AppHandle, n: u32) {
+    let p = {
+        let sh = app.state::<Shared>();
+        let mut g = sh.lock();
+        g.preview_agents = Some((n, Instant::now() + Duration::from_secs(12)));
+        g.source = "preview".into();
+        g.state = "delegating".into();
+        g.detail = None;
+        g.last_event = Instant::now();
+        payload_of(&g)
+    };
+    publish(app, &p);
 }
 
 pub fn last_seen(app: &AppHandle) -> (Option<u64>, Option<u64>) {
@@ -418,6 +533,7 @@ pub fn focus_tick(app: &AppHandle, front: Option<&str>) {
         }
         let since = *g.focus_since.get_or_insert_with(Instant::now);
         if focus_dismisses(&g.state, g.host.as_deref(), front, Some(since.elapsed())) {
+            g.tracker.ack();
             g.state = "idle".into();
             g.detail = None;
             g.focus_since = None;

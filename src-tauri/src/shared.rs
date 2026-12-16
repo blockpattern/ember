@@ -19,8 +19,25 @@ pub fn post_state(source: &str, state: &str, detail: Option<&str>) {
 /// Same, plus the bundle id of the app Claude is running in (so the pet knows
 /// which window to watch for "the user came to look").
 pub fn post_state_app(source: &str, state: &str, detail: Option<&str>, app: Option<&str>) {
-    let body =
-        json!({ "source": source, "state": state, "detail": detail, "app": app }).to_string();
+    post_event(source, state, detail, app, &Value::Null)
+}
+
+/// Full form used by the hook. `extra` may carry `session`, `event`, `tool`,
+/// `tool_use_id`; they let the pet count sessions and sub-agents.
+pub fn post_event(
+    source: &str,
+    state: &str,
+    detail: Option<&str>,
+    app: Option<&str>,
+    extra: &Value,
+) {
+    let mut body = json!({ "source": source, "state": state, "detail": detail, "app": app });
+    if let (Some(b), Some(e)) = (body.as_object_mut(), extra.as_object()) {
+        for (k, v) in e {
+            b.insert(k.clone(), v.clone());
+        }
+    }
+    let body = body.to_string();
     let Ok(addr) = ADDR.parse::<SocketAddr>() else {
         return;
     };

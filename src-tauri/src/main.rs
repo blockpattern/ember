@@ -2,8 +2,10 @@
 
 mod chat_ax;
 mod focus;
+mod hover;
 mod integrations;
 mod server;
+mod sessions;
 #[path = "shared.rs"]
 mod shared;
 mod state;
@@ -55,6 +57,7 @@ fn main() {
             integrations::open_accessibility_settings,
             integrations::set_autostart,
             integrations::set_hide_details,
+            integrations::set_status_text,
             integrations::preview_state,
             integrations::finish_setup,
             integrations::open_setup_window
@@ -79,6 +82,7 @@ fn main() {
             state::spawn_timer(handle.clone());
             watcher::spawn(handle.clone());
             focus::spawn(handle.clone());
+            hover::spawn(handle.clone());
             chat_ax::spawn(handle);
             Ok(())
         })

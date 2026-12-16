@@ -57,11 +57,23 @@ fn run(args: &[String]) {
     if let Some((state, detail)) = map_event(&v) {
         // macOS sets this for processes started from a GUI app (Terminal, VS Code, ...).
         let host = std::env::var("__CFBundleIdentifier").ok();
-        shared::post_state_app("code", state, detail.as_deref(), host.as_deref());
+        let extra = event_meta(&v);
+        shared::post_event("code", state, detail.as_deref(), host.as_deref(), &extra);
     }
 }
 
 // ---------------------------------------------------------------- mapping
+
+/// Facts the pet uses to count sessions and sub-agents.
+fn event_meta(v: &Value) -> Value {
+    let get = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_string);
+    serde_json::json!({
+        "session": get("session_id"),
+        "event": get("hook_event_name"),
+        "tool": get("tool_name"),
+        "tool_use_id": get("tool_use_id"),
+    })
+}
 
 fn map_event(v: &Value) -> Option<(&'static str, Option<String>)> {
     match v.get("hook_event_name")?.as_str()? {
@@ -185,6 +197,18 @@ mod tests {
 
     fn ev(v: Value) -> (&'static str, Option<String>) {
         map_event(&v).expect("mapped")
+    }
+
+    #[test]
+    fn extracts_session_and_agent_metadata() {
+        let m = event_meta(&json!({
+            "hook_event_name":"PreToolUse","session_id":"s1","tool_name":"Task","tool_use_id":"tu_9"
+        }));
+        assert_eq!(m["session"], "s1");
+        assert_eq!(m["event"], "PreToolUse");
+        assert_eq!(m["tool"], "Task");
+        assert_eq!(m["tool_use_id"], "tu_9");
+        assert!(event_meta(&json!({}))["session"].is_null());
     }
 
     #[test]
