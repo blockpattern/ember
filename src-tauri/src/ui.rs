@@ -27,6 +27,7 @@ pub struct Handles {
     lock: CheckMenuItem<Wry>,
     click: CheckMenuItem<Wry>,
     bubble: CheckMenuItem<Wry>,
+    hide: CheckMenuItem<Wry>,
     autostart: CheckMenuItem<Wry>,
     visibility: MenuItem<Wry>,
     tray: TrayIcon<Wry>,
@@ -94,6 +95,8 @@ pub fn setup(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
     let lock = check("lock", "Lock Position", s.locked)?;
     let click = check("click", "Click-Through Mode", s.click_through)?;
     let bubble = check("bubble", "Show Status Bubble", s.bubble)?;
+    let hide = check("hide", "Hide Details (screen sharing)", s.hide_details)?;
+    let setup = MenuItemBuilder::with_id("setup", "Setup & Status…").build(app)?;
     let autostart = check("autostart", "Launch at Login", app.autolaunch().is_enabled().unwrap_or(false))?;
     let visibility = MenuItemBuilder::with_id("visibility", if s.hidden { "Show Widget" } else { "Hide Widget" }).build(app)?;
     let quit = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
@@ -143,25 +146,27 @@ pub fn setup(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
         .item(&lock)
         .item(&click)
         .item(&bubble)
+        .item(&hide)
         .separator()
         .item(&corner_menu)
         .item(&size_menu)
         .item(&preview_menu)
         .separator()
         .item(&autostart)
+        .item(&setup)
         .item(&visibility)
         .separator()
         .item(&quit)
         .build()?;
 
-    let mut tray = TrayIconBuilder::with_id("main").tooltip("Claude Pet").menu(&menu);
+    let mut tray = TrayIconBuilder::with_id("main").tooltip("Ember").menu(&menu);
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
     }
     let tray = tray.build(app)?;
 
     app.on_menu_event(|app, ev| on_menu(app, ev.id().as_ref()));
-    app.manage(Handles { menu, header, pause, top, lock, click, bubble, autostart, visibility, tray });
+    app.manage(Handles { menu, header, pause, top, lock, click, bubble, hide, autostart, visibility, tray });
     Ok(())
 }
 
@@ -206,11 +211,16 @@ fn on_menu(app: &AppHandle, id: &str) {
             state::update_settings(app, |s| s.bubble = v);
             state::emit_config(app);
         }
+        "hide" => {
+            let v = checked(&h.hide);
+            state::update_settings(app, |s| s.hide_details = v);
+        }
+        "setup" => open_setup_win(app),
         "autostart" => {
             let al = app.autolaunch();
             let r = if checked(&h.autostart) { al.enable() } else { al.disable() };
             if let Err(e) = r {
-                eprintln!("[claude-pet] autostart: {e}");
+                eprintln!("[ember] autostart: {e}");
             }
             let _ = h.autostart.set_checked(al.is_enabled().unwrap_or(false));
         }
@@ -298,28 +308,48 @@ fn set_size_inner(app: &AppHandle, size: u32) {
 }
 
 fn open_size_win(app: &AppHandle) {
+    open_win(app, "settings", "settings.html", "Pet Size", 340.0, 168.0, true);
+}
+
+pub fn open_setup_win(app: &AppHandle) {
+    open_win(app, "setup", "setup.html", "Setup & Status", 460.0, 640.0, false);
+}
+
+pub fn sync_autostart_item(app: &AppHandle, on: bool) {
+    if let Some(h) = app.try_state::<Handles>() {
+        let _ = h.autostart.set_checked(on);
+    }
+}
+
+pub fn sync_hide_item(app: &AppHandle, on: bool) {
+    if let Some(h) = app.try_state::<Handles>() {
+        let _ = h.hide.set_checked(on);
+    }
+}
+
+fn open_win(app: &AppHandle, label: &'static str, url: &'static str, title: &'static str, w: f64, h: f64, on_top: bool) {
     let app = app.clone();
     // Window creation from a menu callback can deadlock on Windows: use a thread.
     std::thread::spawn(move || {
-        if let Some(w) = app.get_webview_window("settings") {
-            let _ = w.show();
-            let _ = w.set_focus();
+        if let Some(win) = app.get_webview_window(label) {
+            let _ = win.show();
+            let _ = win.set_focus();
             return;
         }
-        let r = tauri::WebviewWindowBuilder::new(
-            &app,
-            "settings",
-            tauri::WebviewUrl::App("settings.html".into()),
-        )
-        .title("Pet Size")
-        .inner_size(340.0, 168.0)
-        .resizable(false)
-        .minimizable(false)
-        .maximizable(false)
-        .always_on_top(true)
-        .build();
-        if let Err(e) = r {
-            eprintln!("[claude-pet] size window: {e}");
+        let r = tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::App(url.into()))
+            .title(title)
+            .inner_size(w, h)
+            .resizable(false)
+            .minimizable(false)
+            .maximizable(false)
+            .always_on_top(on_top)
+            .center()
+            .build();
+        match r {
+            Ok(win) => {
+                let _ = win.set_focus();
+            }
+            Err(e) => eprintln!("[ember] {label} window: {e}"),
         }
     });
 }

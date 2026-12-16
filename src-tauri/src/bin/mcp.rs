@@ -1,9 +1,9 @@
-//! claude-pet-mcp: tiny stdio MCP server for Claude Desktop (Chat).
+//! ember-mcp: tiny stdio MCP server for Claude Desktop (Chat).
 //!
 //! Any `tools/call` pings the pet with source "chat". The `set_pet_status` tool
 //! lets the model report an explicit state itself.
 //!
-//!   claude-pet-mcp --install | --uninstall   edit claude_desktop_config.json
+//!   ember-mcp --install | --uninstall   edit claude_desktop_config.json
 
 #[path = "../shared.rs"]
 mod shared;
@@ -12,7 +12,8 @@ use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
 
-const SERVER_KEY: &str = "claude-pet";
+const SERVER_KEY: &str = "ember";
+const LEGACY_SERVER_KEY: &str = "claude-pet";
 const STATES: [&str; 14] = [
     "idle", "thinking", "reading", "searching", "coding", "running", "testing", "browsing",
     "planning", "delegating", "toolcall", "attention", "review", "error",
@@ -154,6 +155,7 @@ fn install() -> Result<String, String> {
         .or_insert_with(|| json!({}))
         .as_object_mut()
         .ok_or("\"mcpServers\" is not an object")?;
+    servers.remove(LEGACY_SERVER_KEY);
     servers.insert(SERVER_KEY.into(), json!({ "command": exe, "args": [] }));
     shared::write_json(&path, &root)?;
     Ok(format!("Added \"{SERVER_KEY}\" to {}\nFully quit and reopen Claude Desktop.", path.display()))
@@ -167,6 +169,7 @@ fn uninstall() -> Result<String, String> {
     let mut root = shared::read_json(&path)?;
     if let Some(s) = root.get_mut("mcpServers").and_then(Value::as_object_mut) {
         s.remove(SERVER_KEY);
+        s.remove(LEGACY_SERVER_KEY);
     }
     shared::write_json(&path, &root)?;
     Ok(format!("Removed \"{SERVER_KEY}\" from {}", path.display()))

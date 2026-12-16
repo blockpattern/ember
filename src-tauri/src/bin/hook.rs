@@ -1,31 +1,16 @@
-//! claude-pet-hook: Claude Code hook -> pet state.
+//! ember-hook: Claude Code hook -> pet state.
 //!
 //! Reads the hook JSON on stdin, maps it to a pet state, POSTs it (50ms budget)
 //! and ALWAYS exits 0 so it can never block or break Claude Code.
 //!
-//!   claude-pet-hook --install | --uninstall   edit ~/.claude/settings.json
-//!   claude-pet-hook --send <state> [detail]   manual test
+//!   ember-hook --install | --uninstall   edit ~/.claude/settings.json
+//!   ember-hook --send <state> [detail]   manual test
 
 #[path = "../shared.rs"]
 mod shared;
 
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::io::{IsTerminal, Read};
-use std::path::PathBuf;
-
-const MARKER: &str = "claude-pet-hook";
-/// (event, needs "*" matcher)
-const EVENTS: [(&str, bool); 9] = [
-    ("UserPromptSubmit", false),
-    ("PreToolUse", true),
-    ("PostToolUse", true),
-    ("PostToolUseFailure", true),
-    ("PermissionRequest", true),
-    ("Notification", false),
-    ("Stop", false),
-    ("StopFailure", false),
-    ("SessionEnd", false),
-];
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -158,72 +143,18 @@ fn is_test_command(cmd: &str) -> bool {
 
 // -------------------------------------------------------------- installer
 
-fn settings_path() -> Result<PathBuf, String> {
-    Ok(shared::home().ok_or("cannot find home directory")?.join(".claude").join("settings.json"))
-}
-
-fn is_ours(group: &Value) -> bool {
-    group
-        .get("hooks")
-        .and_then(Value::as_array)
-        .map(|hs| {
-            hs.iter().any(|h| {
-                h.get("command").and_then(Value::as_str).is_some_and(|c| c.contains(MARKER))
-            })
-        })
-        .unwrap_or(false)
-}
-
 fn install() -> Result<String, String> {
-    let path = settings_path()?;
-    let mut root = shared::read_json(&path)?;
-    let cmd = shared::quoted_exe()?;
-    let obj = root.as_object_mut().ok_or("settings.json is not a JSON object")?;
-    let hooks = obj
-        .entry("hooks")
-        .or_insert_with(|| json!({}))
-        .as_object_mut()
-        .ok_or("\"hooks\" in settings.json is not an object")?;
-
-    for (event, matcher) in EVENTS {
-        let arr = hooks
-            .entry(event)
-            .or_insert_with(|| json!([]))
-            .as_array_mut()
-            .ok_or_else(|| format!("hooks.{event} is not an array"))?;
-        arr.retain(|g| !is_ours(g));
-        let mut group = json!({ "hooks": [{ "type": "command", "command": cmd }] });
-        if matcher {
-            group["matcher"] = json!("*");
-        }
-        arr.push(group);
-    }
-    shared::write_json(&path, &root)?;
-    Ok(format!("Registered {cmd} for {} hook events in {}", EVENTS.len(), path.display()))
+    shared::hook_install(&shared::quoted_exe()?)
 }
 
 fn uninstall() -> Result<String, String> {
-    let path = settings_path()?;
-    if !path.exists() {
-        return Ok("Nothing to remove.".into());
-    }
-    let mut root = shared::read_json(&path)?;
-    if let Some(hooks) = root.get_mut("hooks").and_then(Value::as_object_mut) {
-        for arr in hooks.values_mut().filter_map(Value::as_array_mut) {
-            arr.retain(|g| !is_ours(g));
-        }
-        hooks.retain(|_, v| v.as_array().map(|a| !a.is_empty()).unwrap_or(true));
-    }
-    if root.get("hooks").and_then(Value::as_object).is_some_and(|h| h.is_empty()) {
-        root.as_object_mut().map(|o| o.remove("hooks"));
-    }
-    shared::write_json(&path, &root)?;
-    Ok(format!("Removed claude-pet hooks from {}", path.display()))
+    shared::hook_uninstall()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn ev(v: Value) -> (&'static str, Option<String>) {
         map_event(&v).expect("mapped")

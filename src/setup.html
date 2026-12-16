@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Setup &amp; Status</title>
+<style>
+  :root { color-scheme: light dark; --accent: #d97757; --ok: #2f9e6b; --bad: #d4533b; --mut: #8887; --line: #8883; }
+  * { box-sizing: border-box; }
+  body { font: 13px/1.45 -apple-system, "Segoe UI", system-ui, sans-serif; margin: 0; padding: 22px 24px 18px; user-select: none; -webkit-user-select: none; }
+  h1 { font-size: 18px; margin: 0 0 2px; }
+  .sub { opacity: .65; margin: 0 0 16px; }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px; margin-bottom: 12px; background: #8881; }
+  .head { display: flex; align-items: center; gap: 8px; }
+  .head h2 { font-size: 14px; margin: 0; flex: 1; }
+  .chip { font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 99px; background: #8883; }
+  .chip.ok { background: #2f9e6b26; color: var(--ok); } .chip.bad { background: #d4533b26; color: var(--bad); } .chip.warn { background: #d9a43b26; color: #b9820f; }
+  p { margin: 7px 0 0; } .mut { opacity: .62; font-size: 12px; }
+  .row { display: flex; gap: 8px; margin-top: 11px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--line); background: #8881; color: inherit; cursor: pointer; }
+  button:hover { background: #d9775722; } button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; } button.primary:hover { filter: brightness(1.07); }
+  button.link { border: 0; background: none; padding: 0; opacity: .7; text-decoration: underline; }
+  details { margin-top: 8px; } summary { cursor: pointer; opacity: .7; font-size: 12px; }
+  code { font: 11px ui-monospace, Menlo, Consolas, monospace; background: #8882; padding: 1px 5px; border-radius: 5px; }
+  .events { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
+  label.opt { display: flex; align-items: center; gap: 9px; padding: 5px 0; cursor: pointer; }
+  .try { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
+  .err { color: var(--bad); margin-top: 8px; font-size: 12px; user-select: text; }
+</style>
+</head>
+<body>
+  <h1>Set up your pet</h1>
+  <p class="sub">Connect it to Claude so it reacts on its own. Nothing leaves your computer.</p>
+
+  <section class="card" id="code">
+    <div class="head"><h2>Claude Code</h2><span class="chip" id="code-chip">…</span></div>
+    <p class="mut">Terminal, VS Code, JetBrains and the Code tab in Claude Desktop. Registers a tiny local hook so the pet sees what Claude is doing.</p>
+    <details>
+      <summary>What this changes</summary>
+      <p class="mut">Adds <span id="n-events">9</span> hook entries to <code id="settings-path"></code>, replacing only earlier pet entries and keeping all your other settings. A backup is saved next to it as <code>settings.json.bak</code>. The hook is copied to a permanent per-user folder, so moving or updating the app can't break Claude Code. You can disconnect here at any time.</p>
+      <div class="events" id="events"></div>
+    </details>
+    <div class="row"><button class="primary" id="code-btn">Connect</button><button id="code-off" hidden>Disconnect</button><span class="mut" id="code-last"></span></div>
+    <div class="err" id="code-err" hidden></div>
+  </section>
+
+  <section class="card" id="chat">
+    <div class="head"><h2>Claude Desktop Chat</h2><span class="chip" id="chat-chip">…</span></div>
+    <p class="mut" id="chat-desc">To tell when a Chat reply starts and finishes, the pet needs macOS <b>Accessibility</b> access. It only looks for the Stop button and tool-status labels in the Claude window; it never reads or stores your messages.</p>
+    <div class="row"><button class="primary" id="chat-btn">Grant access…</button><span class="mut" id="chat-last"></span></div>
+    <p class="mut" id="chat-steps" hidden>In <b>System Settings → Privacy &amp; Security → Accessibility</b>, switch on the pet. This page updates by itself, no restart needed.</p>
+  </section>
+
+  <section class="card">
+    <div class="head"><h2>Preferences</h2></div>
+    <label class="opt"><input type="checkbox" id="autostart" /> Launch at login</label>
+    <label class="opt"><input type="checkbox" id="hide" /> Hide file names and commands in the status bubble (good for screen sharing)</label>
+  </section>
+
+  <section class="card">
+    <div class="head"><h2>Try it</h2></div>
+    <div class="try" id="try"></div>
+    <p class="mut">Click the pet for a surprise. Right-click it for size, position and more. Reopen this window any time from the menu: <b>Setup &amp; Status…</b></p>
+  </section>
+
+  <div class="foot"><button class="link" id="skip">Skip for now</button><button class="primary" id="done">Done</button></div>
+
+<script>
+  const T = window.__TAURI__, inv = (c, a) => T.core.invoke(c, a);
+  const $ = (id) => document.getElementById(id);
+  const chip = (el, text, kind) => { el.textContent = text; el.className = 'chip ' + (kind || ''); };
+  const ago = (s) => s == null ? null : s < 5 ? 'just now' : s < 90 ? s + 's ago' : s < 5400 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago';
+  let st = null, accessAsked = false;
+
+  function render(s) {
+    st = s;
+    const c = s.code;
+    $('settings-path').textContent = c.settings_path;
+    $('n-events').textContent = c.expected_events;
+    if (!$('events').childElementCount) c.events.forEach((e) => { const k = document.createElement('code'); k.textContent = e; $('events').append(k); });
+
+    // Claude Code
+    let kind = '', label = 'Not connected', btn = 'Connect';
+    if (c.connected) { kind = 'ok'; label = 'Connected'; btn = 'Reconnect'; }
+    else if (c.events > 0) { kind = 'warn'; label = 'Needs repair'; btn = 'Repair'; }
+    chip($('code-chip'), label, kind);
+    $('code-btn').textContent = btn; $('code-btn').className = c.connected ? '' : 'primary';
+    $('code-off').hidden = c.events === 0;
+    const err = c.error ? c.error : c.hooks_disabled ? 'Claude Code has hooks disabled in settings.json (disableAllHooks), so the pet will not see anything until you turn them back on.' : '';
+    $('code-err').hidden = !err; $('code-err').textContent = err;
+    $('code-last').textContent = c.connected ? (c.last_event_secs_ago != null ? 'Last event ' + ago(c.last_event_secs_ago) : 'Waiting for the first event: send Claude Code a prompt.') : (!c.claude_code_present ? 'Claude Code not detected yet. You can still connect.' : '');
+
+    // Chat
+    const h = s.chat;
+    if (!h.supported) {
+      chip($('chat-chip'), 'macOS only', ''); $('chat-btn').hidden = true;
+      $('chat-desc').textContent = 'Automatic Chat detection uses macOS Accessibility and is not available on this platform yet. Claude Code is fully supported.';
+    } else if (!h.claude_installed) {
+      chip($('chat-chip'), 'Claude Desktop not found', 'warn'); $('chat-btn').hidden = true;
+    } else if (h.accessibility) {
+      chip($('chat-chip'), 'Connected', 'ok'); $('chat-btn').hidden = true; $('chat-steps').hidden = true;
+      $('chat-last').textContent = h.last_event_secs_ago != null ? 'Last event ' + ago(h.last_event_secs_ago) : 'Active: start a Chat reply to see it react.';
+    } else {
+      chip($('chat-chip'), 'Needs permission', 'bad'); $('chat-btn').hidden = false; $('chat-steps').hidden = !accessAsked;
+    }
+    $('autostart').checked = s.autostart; $('hide').checked = s.hide_details;
+  }
+
+  const refresh = () => inv('setup_status').then(render).catch(() => {});
+  async function act(btn, fn) { btn.disabled = true; try { await fn(); $('code-err').hidden = true; } catch (e) { $('code-err').hidden = false; $('code-err').textContent = String(e); } btn.disabled = false; refresh(); }
+
+  $('code-btn').onclick = () => act($('code-btn'), () => inv('connect_code'));
+  $('code-off').onclick = () => act($('code-off'), () => inv('disconnect_code'));
+  $('chat-btn').onclick = async () => { accessAsked = true; await inv('request_accessibility'); setTimeout(() => inv('open_accessibility_settings'), 600); $('chat-steps').hidden = false; };
+  $('autostart').onchange = (e) => inv('set_autostart', { on: e.target.checked }).then(refresh);
+  $('hide').onchange = (e) => inv('set_hide_details', { on: e.target.checked }).then(refresh);
+  $('skip').onclick = $('done').onclick = () => inv('finish_setup');
+  [['Thinking', 'thinking'], ['Coding', 'coding'], ['Running', 'running'], ['Browsing', 'browsing'], ['Needs you', 'attention'], ['Ready for review', 'review'], ['Idle', 'idle']].forEach(([n, v]) => {
+    const b = document.createElement('button'); b.textContent = n; b.onclick = () => inv('preview_state', { state: v }); $('try').append(b);
+  });
+  refresh(); setInterval(refresh, 1500);
+</script>
+</body>
+</html>

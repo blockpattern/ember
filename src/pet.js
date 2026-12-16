@@ -1,4 +1,4 @@
-// Claude Pet frontend: renders state-changed / config-changed events from Rust.
+// Ember frontend: renders state-changed / config-changed events from Rust.
 // All motion lives in CSS (style.css); this file only sets #root[data-state|data-variant], the pill and --size.
 (() => {
   const T = window.__TAURI__;

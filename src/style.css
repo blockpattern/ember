@@ -1,4 +1,4 @@
-/* Claude Pet: one character, per-state props/poses toggled by #root[data-state] (+ [data-variant] while idle).
+/* Ember: one character, per-state props/poses toggled by #root[data-state] (+ [data-variant] while idle).
    Rules: transparent window, the pet is never semi-transparent, CSS animations only, everything scales with --size. */
 :root {
   --size: 120px;

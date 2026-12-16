@@ -1,22 +1,22 @@
 [package]
-name = "claude-pet"
+name = "ember"
 version = "0.1.0"
 description = "Desktop companion that reacts to Claude Code and Claude Chat"
 edition = "2021"
-default-run = "claude-pet"
+default-run = "ember"
 
 [[bin]]
-name = "claude-pet"
+name = "ember"
 path = "src/main.rs"
 
 # Claude Code hook: std + serde_json only, so it starts in a couple of ms.
 [[bin]]
-name = "claude-pet-hook"
+name = "ember-hook"
 path = "src/bin/hook.rs"
 
 # Claude Desktop stdio MCP status bridge.
 [[bin]]
-name = "claude-pet-mcp"
+name = "ember-mcp"
 path = "src/bin/mcp.rs"
 
 [build-dependencies]

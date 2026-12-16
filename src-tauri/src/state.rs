@@ -48,6 +48,12 @@ pub struct Settings {
     pub hidden: bool,
     /// Last physical window position (set when the user drags or snaps).
     pub pos: Option<(i32, i32)>,
+    /// First-run setup finished (or skipped).
+    pub onboarded: bool,
+    /// The user connected Claude Code from Setup; enables silent self-repair.
+    pub code_connected: bool,
+    /// Never show file names / commands in the status pill (screen sharing).
+    pub hide_details: bool,
 }
 
 impl Default for Settings {
@@ -62,6 +68,9 @@ impl Default for Settings {
             bubble: true,
             hidden: false,
             pos: None,
+            onboarded: false,
+            code_connected: false,
+            hide_details: false,
         }
     }
 }
@@ -73,6 +82,9 @@ pub struct Inner {
     pub detail: Option<String>,
     pub last_event: Instant,
     pub dirty: bool,
+    /// Unix seconds of the last event per source (for the Setup health panel).
+    pub last_code: Option<u64>,
+    pub last_chat: Option<u64>,
 }
 
 pub struct Shared(pub Mutex<Inner>);
@@ -86,6 +98,8 @@ impl Shared {
             detail: None,
             last_event: Instant::now(),
             dirty: false,
+            last_code: None,
+            last_chat: None,
         }))
     }
     pub fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -167,7 +181,16 @@ pub fn apply_with(
         let mut g = sh.lock();
         g.source = source.to_string();
         g.state = state;
-        g.detail = detail;
+        g.detail = if g.settings.hide_details { None } else { detail };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .ok();
+        match source {
+            "code" => g.last_code = now,
+            "chat" => g.last_chat = now,
+            _ => {}
+        }
         g.last_event = Instant::now();
         let mut p = payload_of(&g);
         p.variant = variant;
@@ -270,4 +293,10 @@ fn step(app: &AppHandle) {
     if let Some(s) = to_save {
         crate::ui::save_settings(app, &s);
     }
+}
+
+pub fn last_seen(app: &AppHandle) -> (Option<u64>, Option<u64>) {
+    let sh = app.state::<Shared>();
+    let g = sh.lock();
+    (g.last_code, g.last_chat)
 }

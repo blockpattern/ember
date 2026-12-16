@@ -44,7 +44,7 @@ pub fn spawn(app: AppHandle) {
         match run(&app, &dirs) {
             Ok(()) => return,
             Err(e) => {
-                eprintln!("[claude-pet] log watcher error: {e}");
+                eprintln!("[ember] log watcher error: {e}");
                 std::thread::sleep(Duration::from_secs(30));
             }
         }

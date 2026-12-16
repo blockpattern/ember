@@ -63,10 +63,10 @@ pub fn spawn(app: AppHandle) {
         match tokio::net::TcpListener::bind(("127.0.0.1", PORT)).await {
             Ok(listener) => {
                 if let Err(e) = axum::serve(listener, router).await {
-                    eprintln!("[claude-pet] server stopped: {e}");
+                    eprintln!("[ember] server stopped: {e}");
                 }
             }
-            Err(e) => eprintln!("[claude-pet] cannot bind 127.0.0.1:{PORT} (already running?): {e}"),
+            Err(e) => eprintln!("[ember] cannot bind 127.0.0.1:{PORT} (already running?): {e}"),
         }
     });
 }

@@ -445,7 +445,12 @@ mod imp {
         unsafe { AXIsProcessTrusted() != 0 }
     }
 
-    fn trusted_with_prompt() -> bool {
+    pub fn trusted() -> bool {
+        is_trusted()
+    }
+
+    /// Shows the macOS Accessibility prompt (once per call) and returns the current trust.
+    pub fn trusted_with_prompt() -> bool {
         unsafe {
             let key = CFString::wrap_under_get_rule(kAXTrustedCheckOptionPrompt);
             let dict = CFDictionary::from_CFType_pairs(&[(key.as_CFType(), CFBoolean::true_value().as_CFType())]);
@@ -582,7 +587,6 @@ mod imp {
     struct Poller {
         app: AppHandle,
         debug: bool,
-        prompted: bool,
         trust: Option<bool>,
         target: Option<(i32, CFType)>,
         last_scan: Option<Instant>,
@@ -601,8 +605,7 @@ mod imp {
                 .collect();
             Poller {
                 app,
-                debug: std::env::var("CLAUDE_PET_AX_DEBUG").is_ok_and(|v| v == "1"),
-                prompted: false,
+                debug: std::env::var("EMBER_AX_DEBUG").is_ok_and(|v| v == "1"),
                 trust: None,
                 target: None,
                 last_scan: None,
@@ -632,19 +635,16 @@ mod imp {
 
         /// One poll; returns how long to sleep before the next.
         fn tick(&mut self) -> Duration {
-            let trusted = if !self.prompted {
-                self.prompted = true;
-                trusted_with_prompt()
-            } else {
-                is_trusted()
-            };
+            // The permission prompt is shown by the Setup window (`request_prompt`),
+            // never automatically.
+            let trusted = is_trusted();
             if self.trust != Some(trusted) {
                 if trusted {
                     if self.trust.is_some() {
-                        eprintln!("[claude-pet] accessibility granted; Claude Chat detection active");
+                        eprintln!("[ember] accessibility granted; Claude Chat detection active");
                     }
                 } else {
-                    eprintln!("[claude-pet] accessibility not granted; enable claude-pet in System Settings > Privacy & Security > Accessibility (checking every 10s)");
+                    eprintln!("[ember] accessibility not granted; enable ember in System Settings > Privacy & Security > Accessibility (checking every 10s)");
                 }
                 self.trust = Some(trusted);
             }
@@ -660,7 +660,7 @@ mod imp {
                 match (pid, self.target.as_ref().map(|t| t.0)) {
                     (None, _) => {
                         if self.target.is_some() && self.debug {
-                            eprintln!("[claude-pet] ax: Claude app exited");
+                            eprintln!("[ember] ax: Claude app exited");
                         }
                         self.target = None;
                         self.machine = Machine::default();
@@ -677,7 +677,7 @@ mod imp {
                         self.machine = Machine::default();
                         self.assert_accessibility(false);
                         if self.debug {
-                            eprintln!("[claude-pet] ax: attached to Claude pid {p}");
+                            eprintln!("[ember] ax: attached to Claude pid {p}");
                         }
                     }
                     _ => {}
@@ -706,7 +706,7 @@ mod imp {
             self.walks += 1;
             if self.debug && self.last_dbg.elapsed() >= Duration::from_secs(10) {
                 self.last_dbg = Instant::now();
-                eprintln!("[claude-pet] ax: walked {} nodes, roles {:?}", w.nodes.len(), w.hist);
+                eprintln!("[ember] ax: walked {} nodes, roles {:?}", w.nodes.len(), w.hist);
             }
             if w.nodes.is_empty() {
                 return POLL; // no evidence either way; do not count as "not generating"
@@ -718,7 +718,7 @@ mod imp {
             let was = self.machine.generating;
             let emit = self.machine.step(Instant::now(), act.as_ref(), &cur.source, &cur.state);
             if self.debug && was != self.machine.generating {
-                eprintln!("[claude-pet] ax: generating {} -> {}", was, self.machine.generating);
+                eprintln!("[ember] ax: generating {} -> {}", was, self.machine.generating);
             }
             if let Some((state, detail)) = emit {
                 crate::state::apply(&self.app, "chat", state, detail);
@@ -751,3 +751,21 @@ pub fn spawn(app: AppHandle) {
 
 #[cfg(not(target_os = "macos"))]
 pub fn spawn(_app: AppHandle) {}
+
+/// Is Accessibility granted? (`None` = not applicable on this platform.)
+#[cfg(target_os = "macos")]
+pub fn is_trusted() -> Option<bool> {
+    Some(imp::trusted())
+}
+#[cfg(not(target_os = "macos"))]
+pub fn is_trusted() -> Option<bool> {
+    None
+}
+
+/// Trigger the system Accessibility prompt.
+#[cfg(target_os = "macos")]
+pub fn request_prompt() {
+    imp::trusted_with_prompt();
+}
+#[cfg(not(target_os = "macos"))]
+pub fn request_prompt() {}

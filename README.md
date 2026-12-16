@@ -1,11 +1,11 @@
-# Claude Pet
+# Ember
 
 A transparent, always-on-top desktop companion (macOS + Windows, Tauri v2) that reacts live to **Claude Code** and **Claude Chat** (Claude Desktop app).
 
 ```
-Claude Code hooks ──► claude-pet-hook ─┐
+Claude Code hooks ──► ember-hook ─┐
 Claude Desktop logs ─► (notify watcher)├─► POST 127.0.0.1:47821/state ─► Tauri app ─► SVG pet
-Claude Desktop MCP ──► claude-pet-mcp ─┤
+Claude Desktop MCP ──► ember-mcp ─┤
 Claude Code in VS Code/JetBrains/Desktop Code tab uses the same hooks
 ```
 
@@ -14,8 +14,8 @@ Claude Code in VS Code/JetBrains/Desktop Code tab uses the same hooks
 | `src-tauri/src/main.rs, state.rs, ui.rs` | Overlay window, native menu + tray, state machine, persistence |
 | `src-tauri/src/server.rs` | `POST /state`, `GET /health`, CORS (+ Private Network Access header) |
 | `src-tauri/src/watcher.rs` | Claude Desktop log watcher (`notify`) |
-| `src-tauri/src/bin/hook.rs` | `claude-pet-hook` (Claude Code hook + `--install`) |
-| `src-tauri/src/bin/mcp.rs` | `claude-pet-mcp` (stdio MCP bridge + `--install`) |
+| `src-tauri/src/bin/hook.rs` | `ember-hook` (Claude Code hook + `--install`) |
+| `src-tauri/src/bin/mcp.rs` | `ember-mcp` (stdio MCP bridge + `--install`) |
 | `src/` | Animated SVG frontend (plain HTML/CSS/JS, no bundler) |
 | `scripts/install.sh`, `install.ps1` | Build + wire everything up |
 
@@ -27,11 +27,11 @@ Rust ≥ 1.77 (tested 1.100). macOS needs Xcode command line tools; Windows need
 
 ```bash
 cd src-tauri
-cargo build --release --bins        # builds claude-pet, claude-pet-hook, claude-pet-mcp
-./target/release/claude-pet         # the widget (macOS: lives in the menu bar, no Dock icon)
+cargo build --release --bins        # builds ember, ember-hook, ember-mcp
+./target/release/ember         # the widget (macOS: lives in the menu bar, no Dock icon)
 ```
 
-Windows: `.\target\release\claude-pet.exe`. For a packaged installer run `npm i && npm run icons && npm run build` (the bundled `icons/` are placeholders; `npm run icons` regenerates the full set from `icons/icon.png`).
+Windows: `.\target\release\ember.exe`. For a packaged installer run `npm i && npm run icons && npm run build` (the bundled `icons/` are placeholders; `npm run icons` regenerates the full set from `icons/icon.png`).
 
 ## Wire it up
 
@@ -47,16 +47,16 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1   # Windows
 ### 1. Claude Code, `~/.claude/settings.json`
 
 ```bash
-./src-tauri/target/release/claude-pet-hook --install      # --uninstall to remove
+./src-tauri/target/release/ember-hook --install      # --uninstall to remove
 ```
 
-This adds the hook to `UserPromptSubmit`, `PreToolUse` (matcher `*`), `PermissionRequest` (matcher `*`), `Notification`, `Stop` and `SessionEnd`, replaces any earlier claude-pet entries, keeps your other hooks, and saves a `settings.json.bak`. Manual equivalent for each event:
+This adds the hook to `UserPromptSubmit`, `PreToolUse` (matcher `*`), `PermissionRequest` (matcher `*`), `Notification`, `Stop` and `SessionEnd`, replaces any earlier ember entries, keeps your other hooks, and saves a `settings.json.bak`. Manual equivalent for each event:
 
 ```json
-{ "hooks": { "PreToolUse": [ { "matcher": "*", "hooks": [ { "type": "command", "command": "\"/abs/path/claude-pet-hook\"" } ] } ] } }
+{ "hooks": { "PreToolUse": [ { "matcher": "*", "hooks": [ { "type": "command", "command": "\"/abs/path/ember-hook\"" } ] } ] } }
 ```
 
-Restart running Claude Code sessions (or open `/hooks`) so they pick it up. Test without Claude: `claude-pet-hook --send coding "hello"`.
+Restart running Claude Code sessions (or open `/hooks`) so they pick it up. Test without Claude: `ember-hook --send coding "hello"`.
 
 | Event / tool | State |
 |---|---|
@@ -78,13 +78,13 @@ Restart running Claude Code sessions (or open `/hooks`) so they pick it up. Test
 ### 2. Claude Desktop MCP bridge, `claude_desktop_config.json`
 
 ```bash
-./src-tauri/target/release/claude-pet-mcp --install       # --uninstall to remove
+./src-tauri/target/release/ember-mcp --install       # --uninstall to remove
 ```
 
 Adds this under `mcpServers` (file: `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS, `%APPDATA%\Claude\claude_desktop_config.json` on Windows; a `.bak` is kept):
 
 ```json
-{ "mcpServers": { "claude-pet": { "command": "/abs/path/claude-pet-mcp", "args": [] } } }
+{ "mcpServers": { "ember": { "command": "/abs/path/ember-mcp", "args": [] } } }
 ```
 
 Fully quit and reopen Claude Desktop. The server exposes `set_pet_status(state, detail?)` and `pet_ping()`; any call pings the pet as *Chat*. To make Claude use it on its own, add to your preferences or a Project's instructions: *"At the start of each reply call `set_pet_status` with state `thinking`, and call it with `idle` when finished."*
@@ -93,9 +93,9 @@ Fully quit and reopen Claude Desktop. The server exposes `set_pet_status(state, 
 
 Two automatic sources, no setup beyond one permission:
 
-- **Accessibility watcher (macOS):** the pet reads Claude Desktop's window for the "Stop" button and tool-status text to know when Chat is generating and what it's doing, and shows `review` when the reply finishes. On first launch macOS asks for **Accessibility** access: allow `claude-pet` in System Settings > Privacy & Security > Accessibility (it starts working without a restart). It never reads or stores message text. Debug: run with `CLAUDE_PET_AX_DEBUG=1`.
+- **Accessibility watcher (macOS):** the pet reads Claude Desktop's window for the "Stop" button and tool-status text to know when Chat is generating and what it's doing, and shows `review` when the reply finishes. On first launch macOS asks for **Accessibility** access: allow `ember` in System Settings > Privacy & Security > Accessibility (it starts working without a restart). It never reads or stores message text. Debug: run with `EMBER_AX_DEBUG=1`.
 - **Log watcher:** MCP tool calls in `~/Library/Logs/Claude` (macOS) or `%APPDATA%\Claude\logs` / `%LOCALAPPDATA%\Claude\Logs` (Windows) map to states. Windows has no Accessibility watcher yet.
-- The MCP bridge (`claude-pet-mcp`) stays available if you want Claude to report state explicitly; it is optional.
+- The MCP bridge (`ember-mcp`) stays available if you want Claude to report state explicitly; it is optional.
 
 ## Using the widget
 

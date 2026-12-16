@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Overlay window: events plus native drag.",
-  "windows": ["main", "settings"],
+  "windows": ["main", "settings", "setup"],
   "permissions": ["core:default", "core:window:allow-start-dragging"]
 }
