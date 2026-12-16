@@ -19,8 +19,11 @@ pub fn post_state(source: &str, state: &str, detail: Option<&str>) {
 /// Same, plus the bundle id of the app Claude is running in (so the pet knows
 /// which window to watch for "the user came to look").
 pub fn post_state_app(source: &str, state: &str, detail: Option<&str>, app: Option<&str>) {
-    let body = json!({ "source": source, "state": state, "detail": detail, "app": app }).to_string();
-    let Ok(addr) = ADDR.parse::<SocketAddr>() else { return };
+    let body =
+        json!({ "source": source, "state": state, "detail": detail, "app": app }).to_string();
+    let Ok(addr) = ADDR.parse::<SocketAddr>() else {
+        return;
+    };
     let Ok(mut s) = TcpStream::connect_timeout(&addr, Duration::from_millis(50)) else {
         return;
     };
@@ -45,12 +48,17 @@ pub fn read_json(path: &Path) -> Result<Value, String> {
     if !path.exists() {
         return Ok(json!({}));
     }
-    let text = std::fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    let text =
+        std::fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
     if text.trim().is_empty() {
         return Ok(json!({}));
     }
-    serde_json::from_str(&text)
-        .map_err(|e| format!("{} is not valid JSON ({e}); fix it and re-run", path.display()))
+    serde_json::from_str(&text).map_err(|e| {
+        format!(
+            "{} is not valid JSON ({e}); fix it and re-run",
+            path.display()
+        )
+    })
 }
 
 /// Pretty-writes the file, keeping a `.bak` copy of the previous contents.
@@ -87,7 +95,6 @@ pub fn clip(s: &str, max: usize) -> String {
     }
 }
 
-
 // ------------------------------------------------ Claude Code hook (un)install
 
 pub const HOOK_MARKER: &str = "ember-hook";
@@ -107,7 +114,10 @@ pub const HOOK_EVENTS: [(&str, bool); 9] = [
 ];
 
 pub fn claude_settings_path() -> Result<PathBuf, String> {
-    Ok(home().ok_or("cannot find home directory")?.join(".claude").join("settings.json"))
+    Ok(home()
+        .ok_or("cannot find home directory")?
+        .join(".claude")
+        .join("settings.json"))
 }
 
 /// Quote an executable path for a shell command (forward slashes, no \\?\ prefix).
@@ -136,7 +146,9 @@ fn is_ours(group: &Value) -> bool {
 pub fn hook_install(command: &str) -> Result<String, String> {
     let path = claude_settings_path()?;
     let mut root = read_json(&path)?;
-    let obj = root.as_object_mut().ok_or("settings.json is not a JSON object")?;
+    let obj = root
+        .as_object_mut()
+        .ok_or("settings.json is not a JSON object")?;
     let hooks = obj
         .entry("hooks")
         .or_insert_with(|| json!({}))
@@ -156,7 +168,11 @@ pub fn hook_install(command: &str) -> Result<String, String> {
         arr.push(group);
     }
     write_json(&path, &root)?;
-    Ok(format!("Registered {command} for {} hook events in {}", HOOK_EVENTS.len(), path.display()))
+    Ok(format!(
+        "Registered {command} for {} hook events in {}",
+        HOOK_EVENTS.len(),
+        path.display()
+    ))
 }
 
 pub fn hook_uninstall() -> Result<String, String> {
@@ -171,7 +187,11 @@ pub fn hook_uninstall() -> Result<String, String> {
         }
         hooks.retain(|_, v| v.as_array().map(|a| !a.is_empty()).unwrap_or(true));
     }
-    if root.get("hooks").and_then(Value::as_object).is_some_and(|h| h.is_empty()) {
+    if root
+        .get("hooks")
+        .and_then(Value::as_object)
+        .is_some_and(|h| h.is_empty())
+    {
         root.as_object_mut().map(|o| o.remove("hooks"));
     }
     write_json(&path, &root)?;
@@ -195,8 +215,13 @@ pub struct HookStatus {
 }
 
 pub fn hook_status() -> HookStatus {
-    let mut st = HookStatus { expected_events: HOOK_EVENTS.len(), ..Default::default() };
-    let Ok(path) = claude_settings_path() else { return st };
+    let mut st = HookStatus {
+        expected_events: HOOK_EVENTS.len(),
+        ..Default::default()
+    };
+    let Ok(path) = claude_settings_path() else {
+        return st;
+    };
     st.claude_code_present = path.parent().is_some_and(|d| d.is_dir());
     let root = match read_json(&path) {
         Ok(v) => v,
@@ -205,7 +230,10 @@ pub fn hook_status() -> HookStatus {
             return st;
         }
     };
-    st.hooks_disabled = root.get("disableAllHooks").and_then(Value::as_bool).unwrap_or(false);
+    st.hooks_disabled = root
+        .get("disableAllHooks")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     if let Some(hooks) = root.get("hooks").and_then(Value::as_object) {
         for (event, _) in HOOK_EVENTS {
             let ours = hooks

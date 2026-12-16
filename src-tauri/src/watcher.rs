@@ -36,7 +36,10 @@ fn candidate_dirs() -> Vec<PathBuf> {
 /// it just re-checks every 30s, so installing it later works without a restart.
 pub fn spawn(app: AppHandle) {
     std::thread::spawn(move || loop {
-        let dirs: Vec<PathBuf> = candidate_dirs().into_iter().filter(|d| d.is_dir()).collect();
+        let dirs: Vec<PathBuf> = candidate_dirs()
+            .into_iter()
+            .filter(|d| d.is_dir())
+            .collect();
         if dirs.is_empty() {
             std::thread::sleep(Duration::from_secs(30));
             continue;
@@ -114,7 +117,11 @@ fn read_new_lines(
     let mut buf = Vec::with_capacity((len - start) as usize);
     f.take(len - start).read_to_end(&mut buf).ok()?;
     // Only consume complete lines; keep a partial tail for next time.
-    let consumed = buf.iter().rposition(|&b| b == b'\n').map(|i| i + 1).unwrap_or(0);
+    let consumed = buf
+        .iter()
+        .rposition(|&b| b == b'\n')
+        .map(|i| i + 1)
+        .unwrap_or(0);
     offsets.insert(path.to_path_buf(), start + consumed as u64);
     let text = String::from_utf8_lossy(&buf[..consumed]);
     let file = path.file_name()?.to_string_lossy().to_string();
@@ -146,17 +153,57 @@ pub fn classify(file: &str, line: &str) -> Option<(&'static str, Option<String>)
             .find("\"name\"")
             .and_then(|i| line[i + 6..].split('"').nth(1))
             .map(String::from);
-        let toks = tokens(&format!("{} {}", tool.as_deref().unwrap_or(""), server.as_deref().unwrap_or("")));
+        let toks = tokens(&format!(
+            "{} {}",
+            tool.as_deref().unwrap_or(""),
+            server.as_deref().unwrap_or("")
+        ));
         let state = if any_token(&toks, &["test", "tests", "pytest", "jest"]) {
             "testing"
         } else if any_token(
             &toks,
-            &["search", "fetch", "browse", "browser", "web", "http", "url", "navigate", "puppeteer", "playwright", "brave", "chrome", "safari"],
+            &[
+                "search",
+                "fetch",
+                "browse",
+                "browser",
+                "web",
+                "http",
+                "url",
+                "navigate",
+                "puppeteer",
+                "playwright",
+                "brave",
+                "chrome",
+                "safari",
+            ],
         ) {
             "browsing"
-        } else if any_token(&toks, &["write", "edit", "exec", "run", "shell", "bash", "command", "code", "create", "patch", "git", "commit"]) {
+        } else if any_token(
+            &toks,
+            &[
+                "write", "edit", "exec", "run", "shell", "bash", "command", "code", "create",
+                "patch", "git", "commit",
+            ],
+        ) {
             "coding"
-        } else if any_token(&toks, &["read", "list", "get", "view", "find", "grep", "glob", "ls", "cat", "directory", "file", "files"]) {
+        } else if any_token(
+            &toks,
+            &[
+                "read",
+                "list",
+                "get",
+                "view",
+                "find",
+                "grep",
+                "glob",
+                "ls",
+                "cat",
+                "directory",
+                "file",
+                "files",
+            ],
+        ) {
             "reading"
         } else {
             "toolcall"
@@ -170,7 +217,12 @@ pub fn classify(file: &str, line: &str) -> Option<(&'static str, Option<String>)
     }
 
     // Active completion / streaming request.
-    if l.contains("completion") && (l.contains("request") || l.contains("stream") || l.contains("send") || l.contains("start")) {
+    if l.contains("completion")
+        && (l.contains("request")
+            || l.contains("stream")
+            || l.contains("send")
+            || l.contains("start"))
+    {
         return Some(("thinking", None));
     }
     None
@@ -185,16 +237,30 @@ mod tests {
         let l = r#"2026-01-01 [info] Message from client: {"method":"tools/call","params":{"name":"web_search","arguments":{}},"id":4}"#;
         assert_eq!(classify("mcp-server-brave.log", l).unwrap().0, "browsing");
         let l = r#"{"method":"tools/call","params":{"name":"read_file"}}"#;
-        assert_eq!(classify("mcp-server-filesystem.log", l).unwrap().0, "reading");
+        assert_eq!(
+            classify("mcp-server-filesystem.log", l).unwrap().0,
+            "reading"
+        );
         let l = r#"{"method":"tools/call","params":{"name":"write_file"}}"#;
-        assert_eq!(classify("mcp-server-filesystem.log", l).unwrap().0, "coding");
+        assert_eq!(
+            classify("mcp-server-filesystem.log", l).unwrap().0,
+            "coding"
+        );
     }
 
     #[test]
     fn classifies_errors_and_requests() {
-        assert_eq!(classify("mcp-server-x.log", "x [error] boom").unwrap().0, "idle");
+        assert_eq!(
+            classify("mcp-server-x.log", "x [error] boom").unwrap().0,
+            "idle"
+        );
         assert!(classify("main.log", "x [error] boom").is_none());
-        assert_eq!(classify("main.log", "Starting completion request stream").unwrap().0, "thinking");
+        assert_eq!(
+            classify("main.log", "Starting completion request stream")
+                .unwrap()
+                .0,
+            "thinking"
+        );
         assert!(classify("main.log", "just chatting").is_none());
     }
 }

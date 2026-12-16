@@ -3,9 +3,9 @@
 mod chat_ax;
 mod focus;
 mod integrations;
+mod server;
 #[path = "shared.rs"]
 mod shared;
-mod server;
 mod state;
 mod ui;
 mod watcher;
@@ -20,7 +20,9 @@ fn main() {
         let r = match cmd.as_str() {
             "--connect" => Some(integrations::connect_code_inner()),
             "--disconnect" => Some(shared::hook_uninstall()),
-            "--status" => Some(Ok(serde_json::to_string_pretty(&shared::hook_status()).unwrap_or_default())),
+            "--status" => Some(Ok(
+                serde_json::to_string_pretty(&shared::hook_status()).unwrap_or_default()
+            )),
             _ => None,
         };
         if let Some(r) = r {
@@ -36,7 +38,10 @@ fn main() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::default().build())
-        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            None,
+        ))
         .invoke_handler(tauri::generate_handler![
             ui::show_context_menu,
             ui::get_snapshot,

@@ -51,7 +51,9 @@ fn run(args: &[String]) {
     if stdin.lock().read_to_string(&mut buf).is_err() {
         return;
     }
-    let Ok(v) = serde_json::from_str::<Value>(&buf) else { return };
+    let Ok(v) = serde_json::from_str::<Value>(&buf) else {
+        return;
+    };
     if let Some((state, detail)) = map_event(&v) {
         // macOS sets this for processes started from a GUI app (Terminal, VS Code, ...).
         let host = std::env::var("__CFBundleIdentifier").ok();
@@ -73,8 +75,14 @@ fn map_event(v: &Value) -> Option<(&'static str, Option<String>)> {
             Some(("attention", Some(format!("Approve {tool}?"))))
         }
         "Notification" => {
-            let msg = v.get("message").and_then(Value::as_str).unwrap_or("Needs you");
-            let kind = v.get("notification_type").and_then(Value::as_str).unwrap_or("");
+            let msg = v
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or("Needs you");
+            let kind = v
+                .get("notification_type")
+                .and_then(Value::as_str)
+                .unwrap_or("");
             // "Claude is waiting for your input" arrives ~1 min after Stop: the
             // pet is already in `review`, don't knock it out of it.
             if kind == "idle_prompt" || msg.to_lowercase().contains("waiting for your input") {
@@ -99,18 +107,24 @@ fn tool_state(v: &Value) -> Option<(&'static str, Option<String>)> {
     Some(match name {
         "Read" | "NotebookRead" | "LS" => (
             "reading",
-            s("file_path").or(s("notebook_path")).or(s("path")).map(base),
+            s("file_path")
+                .or(s("notebook_path"))
+                .or(s("path"))
+                .map(base),
         ),
         "Grep" | "Glob" => ("searching", s("pattern").map(|p| shared::clip(p, 60))),
-        "Edit" | "MultiEdit" | "Write" | "NotebookEdit" => (
-            "coding",
-            s("file_path").or(s("notebook_path")).map(base),
-        ),
+        "Edit" | "MultiEdit" | "Write" | "NotebookEdit" => {
+            ("coding", s("file_path").or(s("notebook_path")).map(base))
+        }
         "WebSearch" => ("browsing", s("query").map(|q| shared::clip(q, 60))),
         "WebFetch" => ("browsing", s("url").map(host_of)),
         "Bash" | "BashOutput" | "KillShell" => {
             let cmd = s("command").unwrap_or("");
-            let state = if is_test_command(cmd) { "testing" } else { "running" };
+            let state = if is_test_command(cmd) {
+                "testing"
+            } else {
+                "running"
+            };
             (state, Some(format!("$ {}", shared::clip(cmd, 60))))
         }
         "Task" | "Agent" => ("delegating", s("description").map(|d| shared::clip(d, 60))),
@@ -135,8 +149,19 @@ fn host_of(url: &str) -> String {
 
 fn is_test_command(cmd: &str) -> bool {
     const WORDS: [&str; 13] = [
-        "test", "tests", "pytest", "jest", "vitest", "mocha", "rspec", "phpunit", "playwright",
-        "cypress", "tox", "unittest", "nextest",
+        "test",
+        "tests",
+        "pytest",
+        "jest",
+        "vitest",
+        "mocha",
+        "rspec",
+        "phpunit",
+        "playwright",
+        "cypress",
+        "tox",
+        "unittest",
+        "nextest",
     ];
     cmd.to_lowercase()
         .split(|c: char| !c.is_ascii_alphanumeric())
@@ -164,15 +189,27 @@ mod tests {
 
     #[test]
     fn maps_events() {
-        assert_eq!(ev(json!({"hook_event_name":"UserPromptSubmit"})).0, "thinking");
+        assert_eq!(
+            ev(json!({"hook_event_name":"UserPromptSubmit"})).0,
+            "thinking"
+        );
         assert_eq!(ev(json!({"hook_event_name":"Stop"})).0, "review");
         assert_eq!(ev(json!({"hook_event_name":"PostToolUse"})).0, "thinking");
-        assert_eq!(ev(json!({"hook_event_name":"PostToolUseFailure"})).0, "error");
+        assert_eq!(
+            ev(json!({"hook_event_name":"PostToolUseFailure"})).0,
+            "error"
+        );
         assert_eq!(ev(json!({"hook_event_name":"StopFailure"})).0, "error");
         assert!(map_event(&json!({"hook_event_name":"Notification","notification_type":"idle_prompt","message":"x"})).is_none());
         assert_eq!(ev(json!({"hook_event_name":"SessionEnd"})).0, "idle");
-        assert_eq!(ev(json!({"hook_event_name":"Notification","message":"hi"})).0, "attention");
-        assert_eq!(ev(json!({"hook_event_name":"PermissionRequest","tool_name":"Bash"})).0, "attention");
+        assert_eq!(
+            ev(json!({"hook_event_name":"Notification","message":"hi"})).0,
+            "attention"
+        );
+        assert_eq!(
+            ev(json!({"hook_event_name":"PermissionRequest","tool_name":"Bash"})).0,
+            "attention"
+        );
     }
 
     #[test]
@@ -180,21 +217,42 @@ mod tests {
         let t = |name: &str, input: Value| {
             ev(json!({"hook_event_name":"PreToolUse","tool_name":name,"tool_input":input}))
         };
-        assert_eq!(t("Read", json!({"file_path":"/a/b/main.rs"})), ("reading", Some("main.rs".into())));
+        assert_eq!(
+            t("Read", json!({"file_path":"/a/b/main.rs"})),
+            ("reading", Some("main.rs".into()))
+        );
         assert_eq!(t("Grep", json!({"pattern":"foo"})).0, "searching");
         assert_eq!(t("Glob", json!({"pattern":"*.rs"})).0, "searching");
-        assert_eq!(t("Task", json!({"description":"explore"})), ("delegating", Some("explore".into())));
+        assert_eq!(
+            t("Task", json!({"description":"explore"})),
+            ("delegating", Some("explore".into()))
+        );
         assert_eq!(t("TodoWrite", json!({})).0, "planning");
-        assert_eq!(t("mcp__github__list_prs", json!({})), ("toolcall", Some("github: list_prs".into())));
+        assert_eq!(
+            t("mcp__github__list_prs", json!({})),
+            ("toolcall", Some("github: list_prs".into()))
+        );
         assert_eq!(t("SomethingNew", json!({})).0, "toolcall");
         assert_eq!(t("Edit", json!({"file_path":"x.rs"})).0, "coding");
         assert_eq!(t("Write", json!({"file_path":"x.rs"})).0, "coding");
         assert_eq!(t("WebSearch", json!({"query":"q"})).0, "browsing");
-        assert_eq!(t("WebFetch", json!({"url":"https://a.com/x"})), ("browsing", Some("a.com".into())));
-        assert_eq!(t("Bash", json!({"command":"cargo test --all"})).0, "testing");
-        assert_eq!(t("Bash", json!({"command":"npm run test:unit"})).0, "testing");
+        assert_eq!(
+            t("WebFetch", json!({"url":"https://a.com/x"})),
+            ("browsing", Some("a.com".into()))
+        );
+        assert_eq!(
+            t("Bash", json!({"command":"cargo test --all"})).0,
+            "testing"
+        );
+        assert_eq!(
+            t("Bash", json!({"command":"npm run test:unit"})).0,
+            "testing"
+        );
         assert_eq!(t("Bash", json!({"command":"ls -la"})).0, "running");
-        assert_eq!(t("Bash", json!({"command":"git log --latest"})).0, "running");
+        assert_eq!(
+            t("Bash", json!({"command":"git log --latest"})).0,
+            "running"
+        );
     }
 
     #[test]

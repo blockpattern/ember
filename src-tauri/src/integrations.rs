@@ -19,7 +19,9 @@ fn data_bin_dir() -> Result<PathBuf, String> {
     let base = if cfg!(target_os = "macos") {
         home.join("Library/Application Support")
     } else if cfg!(target_os = "windows") {
-        std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| home.join("AppData/Roaming"))
+        std::env::var_os("APPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home.join("AppData/Roaming"))
     } else {
         home.join(".local/share")
     };
@@ -83,7 +85,10 @@ pub struct ChatStatus {
 }
 
 fn ago(t: Option<u64>) -> Option<u64> {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs();
     t.map(|t| now.saturating_sub(t))
 }
 
@@ -112,7 +117,9 @@ pub fn setup_status(app: AppHandle) -> Status {
         code: CodeStatus {
             connected,
             last_event_secs_ago: ago(last_code),
-            settings_path: shared::claude_settings_path().map(|p| p.display().to_string()).unwrap_or_default(),
+            settings_path: shared::claude_settings_path()
+                .map(|p| p.display().to_string())
+                .unwrap_or_default(),
             events: shared::HOOK_EVENTS.iter().map(|e| e.0).collect(),
             hook,
         },

@@ -54,9 +54,8 @@ mod logic {
             "stop",
         ];
         FORMS.iter().any(|f| {
-            t.strip_prefix(f).is_some_and(|rest| {
-                rest.chars().next().is_none_or(|c| !c.is_alphanumeric())
-            })
+            t.strip_prefix(f)
+                .is_some_and(|rest| rest.chars().next().is_none_or(|c| !c.is_alphanumeric()))
         })
     }
 
@@ -69,45 +68,109 @@ mod logic {
         let first = t.split(|c: char| !c.is_alphabetic()).next().unwrap_or("");
         let present = matches!(
             first,
-            "using" | "calling" | "searching" | "reading" | "running" | "creating" | "writing"
-                | "editing" | "updating" | "fetching" | "viewing" | "opening" | "executing"
-                | "analyzing" | "analysing"
+            "using"
+                | "calling"
+                | "searching"
+                | "reading"
+                | "running"
+                | "creating"
+                | "writing"
+                | "editing"
+                | "updating"
+                | "fetching"
+                | "viewing"
+                | "opening"
+                | "executing"
+                | "analyzing"
+                | "analysing"
         );
         let past = matches!(
             first,
-            "used" | "called" | "searched" | "read" | "ran" | "created" | "wrote" | "edited"
-                | "updated" | "fetched" | "viewed" | "opened" | "executed" | "analyzed"
+            "used"
+                | "called"
+                | "searched"
+                | "read"
+                | "ran"
+                | "created"
+                | "wrote"
+                | "edited"
+                | "updated"
+                | "fetched"
+                | "viewed"
+                | "opened"
+                | "executed"
+                | "analyzed"
                 | "analysed"
         );
         if !present && !past {
             return None;
         }
         let has = |w: &[&str]| w.iter().any(|x| t.contains(x));
-        let cat = if has(&["web search", "the web", "web fetch", "browsing", "http", "url", "website", "web page"]) {
-            "browsing"
-        } else if matches!(first, "fetching" | "fetched") {
+        let cat = if has(&[
+            "web search",
+            "the web",
+            "web fetch",
+            "browsing",
+            "http",
+            "url",
+            "website",
+            "web page",
+        ]) || matches!(first, "fetching" | "fetched")
+        {
             "browsing"
         } else if matches!(first, "searching" | "searched")
-            && has(&["file", "project", "knowledge", "conversation", "chat", "document", "drive"])
+            && has(&[
+                "file",
+                "project",
+                "knowledge",
+                "conversation",
+                "chat",
+                "document",
+                "drive",
+            ])
         {
             "searching"
         } else if matches!(
             first,
-            "creating" | "created" | "writing" | "wrote" | "editing" | "edited" | "updating" | "updated"
+            "creating"
+                | "created"
+                | "writing"
+                | "wrote"
+                | "editing"
+                | "edited"
+                | "updating"
+                | "updated"
         ) && has(&["file", "artifact", "document", "code", "script"])
         {
             "coding"
-        } else if matches!(first, "reading" | "read" | "viewing" | "viewed" | "opening" | "opened")
-            && has(&["file", "document", "pdf", "image", "attachment", "page", "project"])
-        {
+        } else if matches!(
+            first,
+            "reading" | "read" | "viewing" | "viewed" | "opening" | "opened"
+        ) && has(&[
+            "file",
+            "document",
+            "pdf",
+            "image",
+            "attachment",
+            "page",
+            "project",
+        ]) {
             "reading"
         } else if matches!(
             first,
-            "running" | "ran" | "executing" | "executed" | "analyzing" | "analyzed" | "analysing" | "analysed"
+            "running"
+                | "ran"
+                | "executing"
+                | "executed"
+                | "analyzing"
+                | "analyzed"
+                | "analysing"
+                | "analysed"
         ) || has(&["code execution", "analysis"])
         {
             "running"
-        } else if matches!(first, "using" | "used" | "calling" | "called") && t.chars().count() > 5 {
+        } else if matches!(first, "using" | "used" | "calling" | "called") && t.chars().count() > 5
+        {
             "toolcall"
         } else {
             return None;
@@ -117,7 +180,9 @@ mod logic {
 
     /// `Some` while a Chat reply is being generated, with the best-guess activity.
     pub fn classify(nodes: &[Node]) -> Option<Activity> {
-        let generating = nodes.iter().any(|n| is_button(&n.role) && is_stop_label(&n.text));
+        let generating = nodes
+            .iter()
+            .any(|n| is_button(&n.role) && is_stop_label(&n.text));
         if !generating {
             return None;
         }
@@ -130,7 +195,10 @@ mod logic {
             }
             if let Some((cat, present)) = tool_category(&n.text) {
                 if present {
-                    return Some(Activity { state: cat, detail: Some(n.text.trim().to_string()) });
+                    return Some(Activity {
+                        state: cat,
+                        detail: Some(n.text.trim().to_string()),
+                    });
                 }
                 if best_past.is_none() {
                     best_past = Some((cat, n.text.trim()));
@@ -138,8 +206,14 @@ mod logic {
             }
         }
         match best_past {
-            Some((cat, text)) => Some(Activity { state: cat, detail: Some(text.to_string()) }),
-            None => Some(Activity { state: "thinking", detail: None }),
+            Some((cat, text)) => Some(Activity {
+                state: cat,
+                detail: Some(text.to_string()),
+            }),
+            None => Some(Activity {
+                state: "thinking",
+                detail: None,
+            }),
         }
     }
 
@@ -220,7 +294,10 @@ mod logic {
         use super::*;
 
         fn n(role: &str, text: &str) -> Node {
-            Node { role: role.into(), text: text.into() }
+            Node {
+                role: role.into(),
+                text: text.into(),
+            }
         }
         fn act(nodes: &[Node]) -> Option<(&'static str, Option<String>)> {
             classify(nodes).map(|a| (a.state, a.detail))
@@ -234,12 +311,21 @@ mod logic {
         #[test]
         fn not_generating_without_stop_button() {
             assert!(classify(&[]).is_none());
-            assert!(classify(&[n("AXButton", "Send message"), n("AXStaticText", "Hello")]).is_none());
+            assert!(
+                classify(&[n("AXButton", "Send message"), n("AXStaticText", "Hello")]).is_none()
+            );
         }
 
         #[test]
         fn stop_label_shapes() {
-            for l in ["Stop", "stop response", "Stop generating", "Stop streaming", "Stop response Stop response", "Stop."] {
+            for l in [
+                "Stop",
+                "stop response",
+                "Stop generating",
+                "Stop streaming",
+                "Stop response Stop response",
+                "Stop.",
+            ] {
                 assert!(classify(&[n("AXButton", l)]).is_some(), "{l}");
             }
             for l in ["Stopwatch", "Stops here", "Please stop", "Stopping soon"] {
@@ -259,7 +345,10 @@ mod logic {
 
         #[test]
         fn default_thinking() {
-            assert_eq!(act(&gen(&[n("AXStaticText", "Sure, here is an answer.")])), Some(("thinking", None)));
+            assert_eq!(
+                act(&gen(&[n("AXStaticText", "Sure, here is an answer.")])),
+                Some(("thinking", None))
+            );
         }
 
         #[test]
@@ -292,37 +381,73 @@ mod logic {
         #[test]
         fn ignores_long_or_unrelated_text() {
             let long = format!("Searching the web {}", "x".repeat(100));
-            assert_eq!(act(&gen(&[n("AXStaticText", &long)])), Some(("thinking", None)));
-            assert_eq!(act(&gen(&[n("AXStaticText", "Reading list ideas")])), Some(("thinking", None)));
-            assert_eq!(act(&gen(&[n("AXTextArea", "Running code")])), Some(("thinking", None)));
+            assert_eq!(
+                act(&gen(&[n("AXStaticText", &long)])),
+                Some(("thinking", None))
+            );
+            assert_eq!(
+                act(&gen(&[n("AXStaticText", "Reading list ideas")])),
+                Some(("thinking", None))
+            );
+            assert_eq!(
+                act(&gen(&[n("AXTextArea", "Running code")])),
+                Some(("thinking", None))
+            );
         }
 
         #[test]
         fn newest_and_present_tense_win() {
-            let nodes = gen(&[n("AXStaticText", "Running code"), n("AXStaticText", "Searching the web")]);
+            let nodes = gen(&[
+                n("AXStaticText", "Running code"),
+                n("AXStaticText", "Searching the web"),
+            ]);
             assert_eq!(act(&nodes).unwrap().0, "browsing");
-            let nodes = gen(&[n("AXStaticText", "Searching the web"), n("AXStaticText", "Running code")]);
+            let nodes = gen(&[
+                n("AXStaticText", "Searching the web"),
+                n("AXStaticText", "Running code"),
+            ]);
             assert_eq!(act(&nodes).unwrap().0, "running");
             // stale past-tense header from an old turn loses to an in-progress one
-            let nodes = gen(&[n("AXStaticText", "Running code"), n("AXStaticText", "Used web search")]);
+            let nodes = gen(&[
+                n("AXStaticText", "Running code"),
+                n("AXStaticText", "Used web search"),
+            ]);
             assert_eq!(act(&nodes).unwrap().0, "running");
         }
 
         // ---- state machine ----
         fn a(state: &'static str) -> Activity {
-            Activity { state, detail: None }
+            Activity {
+                state,
+                detail: None,
+            }
         }
 
         #[test]
         fn start_from_idle_then_heartbeat() {
             let mut m = Machine::default();
             let t = Instant::now();
-            assert_eq!(m.step(t, Some(&a("thinking")), "none", "idle"), Some(("thinking", None)));
+            assert_eq!(
+                m.step(t, Some(&a("thinking")), "none", "idle"),
+                Some(("thinking", None))
+            );
             let s = |ms| t + Duration::from_millis(ms);
-            assert_eq!(m.step(s(700), Some(&a("thinking")), "chat", "thinking"), None);
-            assert_eq!(m.step(s(1400), Some(&a("browsing")), "chat", "thinking"), Some(("browsing", None)));
-            assert_eq!(m.step(s(2100), Some(&a("browsing")), "chat", "browsing"), None);
-            assert_eq!(m.step(s(9500), Some(&a("browsing")), "chat", "browsing"), Some(("browsing", None)));
+            assert_eq!(
+                m.step(s(700), Some(&a("thinking")), "chat", "thinking"),
+                None
+            );
+            assert_eq!(
+                m.step(s(1400), Some(&a("browsing")), "chat", "thinking"),
+                Some(("browsing", None))
+            );
+            assert_eq!(
+                m.step(s(2100), Some(&a("browsing")), "chat", "browsing"),
+                None
+            );
+            assert_eq!(
+                m.step(s(9500), Some(&a("browsing")), "chat", "browsing"),
+                Some(("browsing", None))
+            );
         }
 
         #[test]
@@ -341,7 +466,11 @@ mod logic {
         fn takes_over_from_review_and_error() {
             for st in ["review", "error", "idle"] {
                 let mut m = Machine::default();
-                assert!(m.step(Instant::now(), Some(&a("thinking")), "code", st).is_some(), "{st}");
+                assert!(
+                    m.step(Instant::now(), Some(&a("thinking")), "code", st)
+                        .is_some(),
+                    "{st}"
+                );
             }
         }
 
@@ -393,7 +522,9 @@ mod imp {
     use core_foundation::boolean::CFBoolean;
     use core_foundation::dictionary::CFDictionary;
     use core_foundation::string::CFString;
-    use core_foundation_sys::array::{CFArrayGetCount, CFArrayGetTypeID, CFArrayGetValueAtIndex, CFArrayRef};
+    use core_foundation_sys::array::{
+        CFArrayGetCount, CFArrayGetTypeID, CFArrayGetValueAtIndex, CFArrayRef,
+    };
     use core_foundation_sys::base::{CFGetTypeID, CFTypeID, CFTypeRef};
     use core_foundation_sys::dictionary::CFDictionaryRef;
     use core_foundation_sys::string::{CFStringGetTypeID, CFStringRef};
@@ -411,7 +542,11 @@ mod imp {
         fn AXIsProcessTrustedWithOptions(options: CFDictionaryRef) -> u8;
         fn AXUIElementGetTypeID() -> CFTypeID;
         fn AXUIElementCreateApplication(pid: i32) -> CFTypeRef; // +1 (Create rule)
-        fn AXUIElementCopyAttributeValue(el: CFTypeRef, attr: CFStringRef, out: *mut CFTypeRef) -> i32;
+        fn AXUIElementCopyAttributeValue(
+            el: CFTypeRef,
+            attr: CFStringRef,
+            out: *mut CFTypeRef,
+        ) -> i32;
         fn AXUIElementCopyMultipleAttributeValues(
             el: CFTypeRef,
             attrs: CFArrayRef,
@@ -453,7 +588,10 @@ mod imp {
     pub fn trusted_with_prompt() -> bool {
         unsafe {
             let key = CFString::wrap_under_get_rule(kAXTrustedCheckOptionPrompt);
-            let dict = CFDictionary::from_CFType_pairs(&[(key.as_CFType(), CFBoolean::true_value().as_CFType())]);
+            let dict = CFDictionary::from_CFType_pairs(&[(
+                key.as_CFType(),
+                CFBoolean::true_value().as_CFType(),
+            )]);
             AXIsProcessTrustedWithOptions(dict.as_concrete_TypeRef()) != 0
         }
     }
@@ -472,7 +610,10 @@ mod imp {
                 continue;
             }
             let len = unsafe { proc_pidpath(pid, buf.as_mut_ptr().cast(), buf.len() as u32) };
-            if len > 0 && std::str::from_utf8(&buf[..len as usize]).is_ok_and(|p| p.ends_with(CLAUDE_EXE_SUFFIX)) {
+            if len > 0
+                && std::str::from_utf8(&buf[..len as usize])
+                    .is_ok_and(|p| p.ends_with(CLAUDE_EXE_SUFFIX))
+            {
                 return Some(pid);
             }
         }
@@ -481,7 +622,9 @@ mod imp {
 
     fn copy_attr(el: &CFType, name: &CFString) -> Result<CFType, i32> {
         let mut out: CFTypeRef = std::ptr::null();
-        let err = unsafe { AXUIElementCopyAttributeValue(el.as_CFTypeRef(), name.as_concrete_TypeRef(), &mut out) };
+        let err = unsafe {
+            AXUIElementCopyAttributeValue(el.as_CFTypeRef(), name.as_concrete_TypeRef(), &mut out)
+        };
         if err != 0 {
             return Err(err);
         }
@@ -495,7 +638,13 @@ mod imp {
     fn set_attr_true(el: &CFType, name: &str) {
         let k = CFString::new(name);
         let v = CFBoolean::true_value();
-        unsafe { AXUIElementSetAttributeValue(el.as_CFTypeRef(), k.as_concrete_TypeRef(), v.as_CFTypeRef()) };
+        unsafe {
+            AXUIElementSetAttributeValue(
+                el.as_CFTypeRef(),
+                k.as_concrete_TypeRef(),
+                v.as_CFTypeRef(),
+            )
+        };
     }
 
     /// Retained children of a CFArray-typed value that are AXUIElements.
@@ -537,7 +686,11 @@ mod imp {
 
     /// BFS over the app's windows. One IPC round trip per node via CopyMultipleAttributeValues.
     fn walk(app: &CFType, attrs: &CFArray<CFString>, want_hist: bool) -> Walk {
-        let mut w = Walk { nodes: Vec::new(), hist: BTreeMap::new(), root_err: None };
+        let mut w = Walk {
+            nodes: Vec::new(),
+            hist: BTreeMap::new(),
+            root_err: None,
+        };
         let start = Instant::now();
         let mut queue: VecDeque<(CFType, usize)> = VecDeque::new();
         match copy_attr(app, &CFString::new("AXWindows")) {
@@ -549,7 +702,14 @@ mod imp {
                 break;
             }
             let mut out: CFArrayRef = std::ptr::null();
-            let err = unsafe { AXUIElementCopyMultipleAttributeValues(el.as_CFTypeRef(), attrs.as_concrete_TypeRef(), 0, &mut out) };
+            let err = unsafe {
+                AXUIElementCopyMultipleAttributeValues(
+                    el.as_CFTypeRef(),
+                    attrs.as_concrete_TypeRef(),
+                    0,
+                    &mut out,
+                )
+            };
             if err != 0 || out.is_null() {
                 continue;
             }
@@ -599,10 +759,17 @@ mod imp {
 
     impl Poller {
         fn new(app: AppHandle) -> Self {
-            let names: Vec<CFString> = ["AXRole", "AXTitle", "AXDescription", "AXValue", "AXHelp", "AXChildren"]
-                .iter()
-                .map(|s| CFString::new(s))
-                .collect();
+            let names: Vec<CFString> = [
+                "AXRole",
+                "AXTitle",
+                "AXDescription",
+                "AXValue",
+                "AXHelp",
+                "AXChildren",
+            ]
+            .iter()
+            .map(|s| CFString::new(s))
+            .collect();
             Poller {
                 app,
                 debug: std::env::var("EMBER_AX_DEBUG").is_ok_and(|v| v == "1"),
@@ -684,7 +851,9 @@ mod imp {
                 }
             }
 
-            let Some((_, el)) = &self.target else { return RESCAN };
+            let Some((_, el)) = &self.target else {
+                return RESCAN;
+            };
             let w = walk(el, &self.attrs, self.debug);
             match w.root_err {
                 Some(AX_ERR_INVALID_ELEMENT) => {
@@ -706,7 +875,11 @@ mod imp {
             self.walks += 1;
             if self.debug && self.last_dbg.elapsed() >= Duration::from_secs(10) {
                 self.last_dbg = Instant::now();
-                eprintln!("[ember] ax: walked {} nodes, roles {:?}", w.nodes.len(), w.hist);
+                eprintln!(
+                    "[ember] ax: walked {} nodes, roles {:?}",
+                    w.nodes.len(),
+                    w.hist
+                );
             }
             if w.nodes.is_empty() {
                 return POLL; // no evidence either way; do not count as "not generating"
@@ -716,9 +889,14 @@ mod imp {
             drop(w);
             let cur = crate::state::current(&self.app);
             let was = self.machine.generating;
-            let emit = self.machine.step(Instant::now(), act.as_ref(), &cur.source, &cur.state);
+            let emit = self
+                .machine
+                .step(Instant::now(), act.as_ref(), &cur.source, &cur.state);
             if self.debug && was != self.machine.generating {
-                eprintln!("[ember] ax: generating {} -> {}", was, self.machine.generating);
+                eprintln!(
+                    "[ember] ax: generating {} -> {}",
+                    was, self.machine.generating
+                );
             }
             if let Some((state, detail)) = emit {
                 crate::state::apply(&self.app, "chat", state, detail);
@@ -728,19 +906,21 @@ mod imp {
     }
 
     pub fn spawn(app: AppHandle) {
-        let _ = std::thread::Builder::new().name("chat-ax".into()).spawn(move || {
-            let mut p = Poller::new(app);
-            loop {
-                let sleep = match catch_unwind(AssertUnwindSafe(|| p.tick())) {
-                    Ok(d) => d,
-                    Err(_) => {
-                        p.reset();
-                        RESCAN
-                    }
-                };
-                std::thread::sleep(sleep);
-            }
-        });
+        let _ = std::thread::Builder::new()
+            .name("chat-ax".into())
+            .spawn(move || {
+                let mut p = Poller::new(app);
+                loop {
+                    let sleep = match catch_unwind(AssertUnwindSafe(|| p.tick())) {
+                        Ok(d) => d,
+                        Err(_) => {
+                            p.reset();
+                            RESCAN
+                        }
+                    };
+                    std::thread::sleep(sleep);
+                }
+            });
     }
 }
 

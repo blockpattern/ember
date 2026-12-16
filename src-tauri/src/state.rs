@@ -6,8 +6,20 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 pub const STATES: [&str; 14] = [
-    "idle", "thinking", "reading", "searching", "coding", "running", "testing", "browsing",
-    "planning", "delegating", "toolcall", "attention", "review", "error",
+    "idle",
+    "thinking",
+    "reading",
+    "searching",
+    "coding",
+    "running",
+    "testing",
+    "browsing",
+    "planning",
+    "delegating",
+    "toolcall",
+    "attention",
+    "review",
+    "error",
 ];
 
 pub const MIN_SIZE: u32 = 40;
@@ -147,11 +159,17 @@ pub fn source_label(source: &str) -> &'static str {
 
 pub fn state_label(state: &str) -> String {
     let mut c = state.chars();
-    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+    c.next()
+        .map(|f| f.to_uppercase().collect::<String>() + c.as_str())
+        .unwrap_or_default()
 }
 
 pub fn header_text(p: &StatePayload) -> String {
-    format!("Source: {} | State: {}", source_label(&p.source), state_label(&p.state))
+    format!(
+        "Source: {} | State: {}",
+        source_label(&p.source),
+        state_label(&p.state)
+    )
 }
 
 fn clip(s: &str, max: usize) -> String {
@@ -199,7 +217,11 @@ pub fn apply_full(
         let mut g = sh.lock();
         g.source = source.to_string();
         g.state = state;
-        g.detail = if g.settings.hide_details { None } else { detail };
+        g.detail = if g.settings.hide_details {
+            None
+        } else {
+            detail
+        };
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -210,7 +232,11 @@ pub fn apply_full(
             _ => {}
         }
         g.last_event = Instant::now();
-        g.host = if source == "chat" { Some(CLAUDE_DESKTOP.to_string()) } else { host };
+        g.host = if source == "chat" {
+            Some(CLAUDE_DESKTOP.to_string())
+        } else {
+            host
+        };
         g.focus_since = None;
         let mut p = payload_of(&g);
         p.variant = variant;
@@ -252,7 +278,10 @@ pub fn current(app: &AppHandle) -> StatePayload {
 pub fn snapshot(app: &AppHandle) -> Snapshot {
     let sh = app.state::<Shared>();
     let g = sh.lock();
-    Snapshot { state: payload_of(&g), config: config_of(&g.settings) }
+    Snapshot {
+        state: payload_of(&g),
+        config: config_of(&g.settings),
+    }
 }
 
 pub fn emit_config(app: &AppHandle) {
@@ -321,16 +350,26 @@ pub fn last_seen(app: &AppHandle) -> (Option<u64>, Option<u64>) {
     (g.last_code, g.last_chat)
 }
 
-
 // ---------------------------------------------------------------- focus dismissal
 
 /// Apps that count as "where Claude lives" when the event didn't say which one.
 const GENERIC_HOSTS: [&str; 16] = [
-    "com.apple.Terminal", "com.googlecode.iterm2", "com.microsoft.VSCode",
-    "com.microsoft.VSCodeInsiders", "com.todesktop.230313mzl4w4u92", "com.exafunction.windsurf",
-    "dev.zed.Zed", "com.mitchellh.ghostty", "dev.warp.Warp-Stable", "net.kovidgoyal.kitty",
-    "org.alacritty", "co.zeit.hyper", "com.github.wez.wezterm", "com.apple.dt.Xcode",
-    CLAUDE_DESKTOP, "com.vscodium",
+    "com.apple.Terminal",
+    "com.googlecode.iterm2",
+    "com.microsoft.VSCode",
+    "com.microsoft.VSCodeInsiders",
+    "com.todesktop.230313mzl4w4u92",
+    "com.exafunction.windsurf",
+    "dev.zed.Zed",
+    "com.mitchellh.ghostty",
+    "dev.warp.Warp-Stable",
+    "net.kovidgoyal.kitty",
+    "org.alacritty",
+    "co.zeit.hyper",
+    "com.github.wez.wezterm",
+    "com.apple.dt.Xcode",
+    CLAUDE_DESKTOP,
+    "com.vscodium",
 ];
 
 fn host_matches(front: &str, host: Option<&str>) -> bool {
@@ -351,7 +390,12 @@ fn dwell_secs(state: &str) -> Option<u64> {
 }
 
 /// Pure decision: has the user been in the host app long enough?
-pub fn focus_dismisses(state: &str, host: Option<&str>, front: Option<&str>, focused_for: Option<Duration>) -> bool {
+pub fn focus_dismisses(
+    state: &str,
+    host: Option<&str>,
+    front: Option<&str>,
+    focused_for: Option<Duration>,
+) -> bool {
     match (dwell_secs(state), front, focused_for) {
         (Some(need), Some(f), Some(d)) => host_matches(f, host) && d.as_secs() >= need,
         _ => false,
@@ -396,22 +440,67 @@ mod focus_tests {
 
     #[test]
     fn review_clears_after_dwell_in_host() {
-        assert!(focus_dismisses("review", Some("com.microsoft.VSCode"), Some("com.microsoft.VSCode"), S3));
-        assert!(!focus_dismisses("review", Some("com.microsoft.VSCode"), Some("com.microsoft.VSCode"), S1));
-        assert!(!focus_dismisses("review", Some("com.microsoft.VSCode"), Some("com.apple.Terminal"), S3));
+        assert!(focus_dismisses(
+            "review",
+            Some("com.microsoft.VSCode"),
+            Some("com.microsoft.VSCode"),
+            S3
+        ));
+        assert!(!focus_dismisses(
+            "review",
+            Some("com.microsoft.VSCode"),
+            Some("com.microsoft.VSCode"),
+            S1
+        ));
+        assert!(!focus_dismisses(
+            "review",
+            Some("com.microsoft.VSCode"),
+            Some("com.apple.Terminal"),
+            S3
+        ));
     }
 
     #[test]
     fn unknown_host_uses_generic_list() {
-        assert!(focus_dismisses("review", None, Some("com.apple.Terminal"), S3));
-        assert!(focus_dismisses("error", None, Some("com.jetbrains.intellij"), S3));
-        assert!(!focus_dismisses("review", None, Some("com.apple.Safari"), S3));
+        assert!(focus_dismisses(
+            "review",
+            None,
+            Some("com.apple.Terminal"),
+            S3
+        ));
+        assert!(focus_dismisses(
+            "error",
+            None,
+            Some("com.jetbrains.intellij"),
+            S3
+        ));
+        assert!(!focus_dismisses(
+            "review",
+            None,
+            Some("com.apple.Safari"),
+            S3
+        ));
     }
 
     #[test]
     fn only_waiting_states_are_dismissed() {
-        assert!(!focus_dismisses("coding", None, Some("com.apple.Terminal"), S3));
-        assert!(!focus_dismisses("idle", None, Some("com.apple.Terminal"), S3));
-        assert!(!focus_dismisses("attention", None, Some("com.apple.Terminal"), S3)); // needs 6s
+        assert!(!focus_dismisses(
+            "coding",
+            None,
+            Some("com.apple.Terminal"),
+            S3
+        ));
+        assert!(!focus_dismisses(
+            "idle",
+            None,
+            Some("com.apple.Terminal"),
+            S3
+        ));
+        assert!(!focus_dismisses(
+            "attention",
+            None,
+            Some("com.apple.Terminal"),
+            S3
+        )); // needs 6s
     }
 }

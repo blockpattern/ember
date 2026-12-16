@@ -88,8 +88,14 @@ pub fn save_settings(app: &AppHandle, s: &Settings) {
 // ----------------------------------------------------------------- menu
 
 pub fn setup(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
-    let header = MenuItemBuilder::with_id("header", "Source: — | State: Idle").enabled(false).build(app)?;
-    let check = |id: &str, label: &str, on: bool| CheckMenuItemBuilder::with_id(id, label).checked(on).build(app);
+    let header = MenuItemBuilder::with_id("header", "Source: — | State: Idle")
+        .enabled(false)
+        .build(app)?;
+    let check = |id: &str, label: &str, on: bool| {
+        CheckMenuItemBuilder::with_id(id, label)
+            .checked(on)
+            .build(app)
+    };
     let pause = check("pause", "Pause Animations", s.paused)?;
     let top = check("top", "Always on Top", s.always_on_top)?;
     let lock = check("lock", "Lock Position", s.locked)?;
@@ -97,8 +103,20 @@ pub fn setup(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
     let bubble = check("bubble", "Show Status Bubble", s.bubble)?;
     let hide = check("hide", "Hide Details (screen sharing)", s.hide_details)?;
     let setup = MenuItemBuilder::with_id("setup", "Setup & Status…").build(app)?;
-    let autostart = check("autostart", "Launch at Login", app.autolaunch().is_enabled().unwrap_or(false))?;
-    let visibility = MenuItemBuilder::with_id("visibility", if s.hidden { "Show Widget" } else { "Hide Widget" }).build(app)?;
+    let autostart = check(
+        "autostart",
+        "Launch at Login",
+        app.autolaunch().is_enabled().unwrap_or(false),
+    )?;
+    let visibility = MenuItemBuilder::with_id(
+        "visibility",
+        if s.hidden {
+            "Show Widget"
+        } else {
+            "Hide Widget"
+        },
+    )
+    .build(app)?;
     let quit = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
 
     let corner_menu = SubmenuBuilder::new(app, "Snap to Corner")
@@ -159,14 +177,28 @@ pub fn setup(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
         .item(&quit)
         .build()?;
 
-    let mut tray = TrayIconBuilder::with_id("main").tooltip("Ember").menu(&menu);
+    let mut tray = TrayIconBuilder::with_id("main")
+        .tooltip("Ember")
+        .menu(&menu);
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
     }
     let tray = tray.build(app)?;
 
     app.on_menu_event(|app, ev| on_menu(app, ev.id().as_ref()));
-    app.manage(Handles { menu, header, pause, top, lock, click, bubble, hide, autostart, visibility, tray });
+    app.manage(Handles {
+        menu,
+        header,
+        pause,
+        top,
+        lock,
+        click,
+        bubble,
+        hide,
+        autostart,
+        visibility,
+        tray,
+    });
     Ok(())
 }
 
@@ -179,7 +211,9 @@ pub fn refresh_header(app: &AppHandle, p: &StatePayload) {
 }
 
 fn on_menu(app: &AppHandle, id: &str) {
-    let Some(h) = app.try_state::<Handles>() else { return };
+    let Some(h) = app.try_state::<Handles>() else {
+        return;
+    };
     let checked = |c: &CheckMenuItem<Wry>| c.is_checked().unwrap_or(false);
     match id {
         "pause" => {
@@ -218,7 +252,11 @@ fn on_menu(app: &AppHandle, id: &str) {
         "setup" => open_setup_win(app),
         "autostart" => {
             let al = app.autolaunch();
-            let r = if checked(&h.autostart) { al.enable() } else { al.disable() };
+            let r = if checked(&h.autostart) {
+                al.enable()
+            } else {
+                al.disable()
+            };
             if let Err(e) = r {
                 eprintln!("[ember] autostart: {e}");
             }
@@ -272,7 +310,9 @@ fn apply_visibility(app: &AppHandle, hidden: bool) {
         let _ = if hidden { w.hide() } else { w.show() };
     }
     if let Some(h) = app.try_state::<Handles>() {
-        let _ = h.visibility.set_text(if hidden { "Show Widget" } else { "Hide Widget" });
+        let _ = h
+            .visibility
+            .set_text(if hidden { "Show Widget" } else { "Hide Widget" });
     }
 }
 
@@ -298,8 +338,16 @@ fn set_size_inner(app: &AppHandle, size: u32) {
         if let Ok(new) = w.outer_size() {
             let right = matches!(s.corner, Corner::BottomRight | Corner::TopRight);
             let bottom = matches!(s.corner, Corner::BottomRight | Corner::BottomLeft);
-            let x = if right { p.x + old.width as i32 - new.width as i32 } else { p.x };
-            let y = if bottom { p.y + old.height as i32 - new.height as i32 } else { p.y };
+            let x = if right {
+                p.x + old.width as i32 - new.width as i32
+            } else {
+                p.x
+            };
+            let y = if bottom {
+                p.y + old.height as i32 - new.height as i32
+            } else {
+                p.y
+            };
             let _ = w.set_position(PhysicalPosition::new(x, y));
         }
     }
@@ -308,11 +356,27 @@ fn set_size_inner(app: &AppHandle, size: u32) {
 }
 
 fn open_size_win(app: &AppHandle) {
-    open_win(app, "settings", "settings.html", "Pet Size", 340.0, 168.0, true);
+    open_win(
+        app,
+        "settings",
+        "settings.html",
+        "Pet Size",
+        340.0,
+        168.0,
+        true,
+    );
 }
 
 pub fn open_setup_win(app: &AppHandle) {
-    open_win(app, "setup", "setup.html", "Setup & Status", 460.0, 640.0, false);
+    open_win(
+        app,
+        "setup",
+        "setup.html",
+        "Setup & Status",
+        460.0,
+        640.0,
+        false,
+    );
 }
 
 pub fn sync_autostart_item(app: &AppHandle, on: bool) {
@@ -327,7 +391,15 @@ pub fn sync_hide_item(app: &AppHandle, on: bool) {
     }
 }
 
-fn open_win(app: &AppHandle, label: &'static str, url: &'static str, title: &'static str, w: f64, h: f64, on_top: bool) {
+fn open_win(
+    app: &AppHandle,
+    label: &'static str,
+    url: &'static str,
+    title: &'static str,
+    w: f64,
+    h: f64,
+    on_top: bool,
+) {
     let app = app.clone();
     // Window creation from a menu callback can deadlock on Windows: use a thread.
     std::thread::spawn(move || {
@@ -362,12 +434,19 @@ fn bounds(w: &WebviewWindow) -> Option<(i32, i32, i32, i32)> {
         .flatten()
         .or_else(|| w.primary_monitor().ok().flatten())?;
     let wa = m.work_area();
-    Some((wa.position.x, wa.position.y, wa.size.width as i32, wa.size.height as i32))
+    Some((
+        wa.position.x,
+        wa.position.y,
+        wa.size.width as i32,
+        wa.size.height as i32,
+    ))
 }
 
 pub fn snap(app: &AppHandle, corner: Corner) {
     let Some(w) = window(app) else { return };
-    let (Some((bx, by, bw, bh)), Ok(ws)) = (bounds(&w), w.outer_size()) else { return };
+    let (Some((bx, by, bw, bh)), Ok(ws)) = (bounds(&w), w.outer_size()) else {
+        return;
+    };
     let m = (MARGIN * w.scale_factor().unwrap_or(1.0)).round() as i32;
     let (ww, wh) = (ws.width as i32, ws.height as i32);
     let x = match corner {
@@ -384,7 +463,8 @@ pub fn snap(app: &AppHandle, corner: Corner) {
 /// Keep the window fully inside its monitor's work area.
 pub fn clamp(app: &AppHandle) {
     let Some(w) = window(app) else { return };
-    let (Some((bx, by, bw, bh)), Ok(ws), Ok(p)) = (bounds(&w), w.outer_size(), w.outer_position()) else {
+    let (Some((bx, by, bw, bh)), Ok(ws), Ok(p)) = (bounds(&w), w.outer_size(), w.outer_position())
+    else {
         return;
     };
     let x = p.x.min(bx + bw - ws.width as i32).max(bx);

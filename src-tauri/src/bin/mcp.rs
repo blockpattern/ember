@@ -15,8 +15,20 @@ use std::path::PathBuf;
 const SERVER_KEY: &str = "ember";
 const LEGACY_SERVER_KEY: &str = "claude-pet";
 const STATES: [&str; 14] = [
-    "idle", "thinking", "reading", "searching", "coding", "running", "testing", "browsing",
-    "planning", "delegating", "toolcall", "attention", "review", "error",
+    "idle",
+    "thinking",
+    "reading",
+    "searching",
+    "coding",
+    "running",
+    "testing",
+    "browsing",
+    "planning",
+    "delegating",
+    "toolcall",
+    "attention",
+    "review",
+    "error",
 ];
 
 fn main() {
@@ -32,7 +44,9 @@ fn main() {
         if line.trim().is_empty() {
             continue;
         }
-        let Ok(msg) = serde_json::from_str::<Value>(&line) else { continue };
+        let Ok(msg) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
         if let Some(resp) = handle(&msg) {
             if writeln!(out, "{resp}").and_then(|_| out.flush()).is_err() {
                 break;
@@ -96,7 +110,10 @@ fn handle(msg: &Value) -> Option<Value> {
         "ping" => ok(json!({})),
         "tools/list" => ok(json!({ "tools": tools() })),
         "tools/call" => {
-            let name = msg.pointer("/params/name").and_then(Value::as_str).unwrap_or("");
+            let name = msg
+                .pointer("/params/name")
+                .and_then(Value::as_str)
+                .unwrap_or("");
             let args = msg.pointer("/params/arguments");
             let (state, detail, known) = match name {
                 "set_pet_status" => {
@@ -106,7 +123,10 @@ fn handle(msg: &Value) -> Option<Value> {
                         .map(str::to_lowercase)
                         .filter(|s| STATES.contains(&s.as_str()))
                         .unwrap_or_else(|| "thinking".into());
-                    let d = args.and_then(|a| a.get("detail")).and_then(Value::as_str).map(|d| shared::clip(d, 80));
+                    let d = args
+                        .and_then(|a| a.get("detail"))
+                        .and_then(Value::as_str)
+                        .map(|d| shared::clip(d, 80));
                     (st, d, true)
                 }
                 "pet_ping" => ("thinking".into(), None, true),
@@ -146,7 +166,11 @@ fn install() -> Result<String, String> {
     let path = config_path()?;
     let mut root = shared::read_json(&path)?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let exe = exe.canonicalize().unwrap_or(exe).to_string_lossy().to_string();
+    let exe = exe
+        .canonicalize()
+        .unwrap_or(exe)
+        .to_string_lossy()
+        .to_string();
     let exe = exe.strip_prefix(r"\\?\").unwrap_or(&exe).to_string();
     let servers = root
         .as_object_mut()
@@ -158,7 +182,10 @@ fn install() -> Result<String, String> {
     servers.remove(LEGACY_SERVER_KEY);
     servers.insert(SERVER_KEY.into(), json!({ "command": exe, "args": [] }));
     shared::write_json(&path, &root)?;
-    Ok(format!("Added \"{SERVER_KEY}\" to {}\nFully quit and reopen Claude Desktop.", path.display()))
+    Ok(format!(
+        "Added \"{SERVER_KEY}\" to {}\nFully quit and reopen Claude Desktop.",
+        path.display()
+    ))
 }
 
 fn uninstall() -> Result<String, String> {
