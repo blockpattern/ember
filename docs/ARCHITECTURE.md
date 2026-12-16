@@ -64,6 +64,10 @@ Claude Desktop Chat counts as one session with the fixed id `chat`. The three co
 
 `Settings.status_text` is `auto`, `hover` or `off`. The frontend renders one card with a main line (`state · detail`) and an optional second line of counts. `auto` shows it briefly on activity and on hover, `hover` only while hovering, `off` never. Hover comes from `hover.rs`: the webview of an overlay app does not get mouse-move events when another app is active, so the backend compares the global cursor with the pet's rectangle (which depends on the snapped corner) and emits `hover-changed`. Set `EMBER_HOVER_DEBUG=1` to log transitions.
 
+## Colour
+
+`Settings.color` is `orange` or `white`. The frontend sets `data-skin` on `#root`, and `style.css` overrides the character's gradient stops and its few hard-coded outline colours for `white`. Props use their own colours, so adding a new colour means adding another block at the end of `style.css` (and a value in `PetColor`).
+
 The crew of mini Embers (`#crew` in `index.html`, built in `pet.js`) is drawn from the `agents` count, independent of the main state.
 
 ## Timeouts

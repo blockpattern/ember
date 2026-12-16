@@ -65,6 +65,10 @@ The hover card shows what Claude is doing right now (for example `Coding · main
 
 File names and commands can be hidden from the card too (**Hide Details**), which is handy when sharing your screen.
 
+### Colour
+
+Ember is orange by default. If you would rather have a white one, choose **Color → White** in the right-click menu or in Setup & Status. Props keep their own colours; only the character changes.
+
 Click Ember for a playful reaction.
 
 ## Install
@@ -124,7 +128,7 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## Using it
 
-Right-click the character (or use the menu-bar / tray icon) for: Pause Animations, Always on Top, Lock Position, Click-Through Mode, Status Text, Hide Details, Snap to Corner, Size, Preview State, Launch at Login, Setup & Status, Hide/Show and Quit.
+Right-click the character (or use the menu-bar / tray icon) for: Pause Animations, Always on Top, Lock Position, Click-Through Mode, Color, Status Text, Hide Details, Snap to Corner, Size, Preview State, Launch at Login, Setup & Status, Hide/Show and Quit.
 
 - **Size:** Tiny 40 px to Huge 320 px, or **Custom (slider)** from 40 to 400 px. Hold Ctrl/Cmd/Option and scroll over the character to resize.
 - **Move:** drag it anywhere. It stays inside the visible screen.
