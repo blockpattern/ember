@@ -13,7 +13,13 @@ pub const ADDR: &str = "127.0.0.1:47821";
 /// Fire-and-forget POST to the pet's local server. Never panics, never blocks
 /// longer than ~50ms (connect) + ~50ms (write).
 pub fn post_state(source: &str, state: &str, detail: Option<&str>) {
-    let body = json!({ "source": source, "state": state, "detail": detail }).to_string();
+    post_state_app(source, state, detail, None)
+}
+
+/// Same, plus the bundle id of the app Claude is running in (so the pet knows
+/// which window to watch for "the user came to look").
+pub fn post_state_app(source: &str, state: &str, detail: Option<&str>, app: Option<&str>) {
+    let body = json!({ "source": source, "state": state, "detail": detail, "app": app }).to_string();
     let Ok(addr) = ADDR.parse::<SocketAddr>() else { return };
     let Ok(mut s) = TcpStream::connect_timeout(&addr, Duration::from_millis(50)) else {
         return;

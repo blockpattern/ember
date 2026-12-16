@@ -85,6 +85,9 @@ pub struct Inner {
     /// Unix seconds of the last event per source (for the Setup health panel).
     pub last_code: Option<u64>,
     pub last_chat: Option<u64>,
+    /// App the current event came from (bundle id), and when it first became frontmost.
+    pub host: Option<String>,
+    pub focus_since: Option<Instant>,
 }
 
 pub struct Shared(pub Mutex<Inner>);
@@ -100,6 +103,8 @@ impl Shared {
             dirty: false,
             last_code: None,
             last_chat: None,
+            host: None,
+            focus_since: None,
         }))
     }
     pub fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -166,6 +171,19 @@ pub fn apply_with(
     detail: Option<String>,
     variant: Option<String>,
 ) -> bool {
+    apply_full(app, source, state, detail, variant, None)
+}
+
+pub const CLAUDE_DESKTOP: &str = "com.anthropic.claudefordesktop";
+
+pub fn apply_full(
+    app: &AppHandle,
+    source: &str,
+    state: &str,
+    detail: Option<String>,
+    variant: Option<String>,
+    host: Option<String>,
+) -> bool {
     let mut state = state.trim().to_lowercase();
     let mut variant = variant;
     if state == "sleeping" {
@@ -192,6 +210,8 @@ pub fn apply_with(
             _ => {}
         }
         g.last_event = Instant::now();
+        g.host = if source == "chat" { Some(CLAUDE_DESKTOP.to_string()) } else { host };
+        g.focus_since = None;
         let mut p = payload_of(&g);
         p.variant = variant;
         p
@@ -299,4 +319,99 @@ pub fn last_seen(app: &AppHandle) -> (Option<u64>, Option<u64>) {
     let sh = app.state::<Shared>();
     let g = sh.lock();
     (g.last_code, g.last_chat)
+}
+
+
+// ---------------------------------------------------------------- focus dismissal
+
+/// Apps that count as "where Claude lives" when the event didn't say which one.
+const GENERIC_HOSTS: [&str; 16] = [
+    "com.apple.Terminal", "com.googlecode.iterm2", "com.microsoft.VSCode",
+    "com.microsoft.VSCodeInsiders", "com.todesktop.230313mzl4w4u92", "com.exafunction.windsurf",
+    "dev.zed.Zed", "com.mitchellh.ghostty", "dev.warp.Warp-Stable", "net.kovidgoyal.kitty",
+    "org.alacritty", "co.zeit.hyper", "com.github.wez.wezterm", "com.apple.dt.Xcode",
+    CLAUDE_DESKTOP, "com.vscodium",
+];
+
+fn host_matches(front: &str, host: Option<&str>) -> bool {
+    match host {
+        Some(h) => front == h,
+        None => GENERIC_HOSTS.contains(&front) || front.starts_with("com.jetbrains."),
+    }
+}
+
+/// How long the user must stay in the right app before the pet decides they've
+/// "come to look". `None`: this state is never dismissed by focus.
+fn dwell_secs(state: &str) -> Option<u64> {
+    match state {
+        "review" | "error" => Some(3),
+        "attention" => Some(6),
+        _ => None,
+    }
+}
+
+/// Pure decision: has the user been in the host app long enough?
+pub fn focus_dismisses(state: &str, host: Option<&str>, front: Option<&str>, focused_for: Option<Duration>) -> bool {
+    match (dwell_secs(state), front, focused_for) {
+        (Some(need), Some(f), Some(d)) => host_matches(f, host) && d.as_secs() >= need,
+        _ => false,
+    }
+}
+
+/// Called ~2x/second with the frontmost app's bundle id.
+pub fn focus_tick(app: &AppHandle, front: Option<&str>) {
+    let dismissed = {
+        let sh = app.state::<Shared>();
+        let mut g = sh.lock();
+        if dwell_secs(&g.state).is_none() {
+            g.focus_since = None;
+            return;
+        }
+        let on_host = front.is_some_and(|f| host_matches(f, g.host.as_deref()));
+        if !on_host {
+            g.focus_since = None;
+            return;
+        }
+        let since = *g.focus_since.get_or_insert_with(Instant::now);
+        if focus_dismisses(&g.state, g.host.as_deref(), front, Some(since.elapsed())) {
+            g.state = "idle".into();
+            g.detail = None;
+            g.focus_since = None;
+            Some(payload_of(&g))
+        } else {
+            None
+        }
+    };
+    if let Some(p) = dismissed {
+        publish(app, &p);
+    }
+}
+
+#[cfg(test)]
+mod focus_tests {
+    use super::*;
+
+    const S3: Option<Duration> = Some(Duration::from_secs(3));
+    const S1: Option<Duration> = Some(Duration::from_secs(1));
+
+    #[test]
+    fn review_clears_after_dwell_in_host() {
+        assert!(focus_dismisses("review", Some("com.microsoft.VSCode"), Some("com.microsoft.VSCode"), S3));
+        assert!(!focus_dismisses("review", Some("com.microsoft.VSCode"), Some("com.microsoft.VSCode"), S1));
+        assert!(!focus_dismisses("review", Some("com.microsoft.VSCode"), Some("com.apple.Terminal"), S3));
+    }
+
+    #[test]
+    fn unknown_host_uses_generic_list() {
+        assert!(focus_dismisses("review", None, Some("com.apple.Terminal"), S3));
+        assert!(focus_dismisses("error", None, Some("com.jetbrains.intellij"), S3));
+        assert!(!focus_dismisses("review", None, Some("com.apple.Safari"), S3));
+    }
+
+    #[test]
+    fn only_waiting_states_are_dismissed() {
+        assert!(!focus_dismisses("coding", None, Some("com.apple.Terminal"), S3));
+        assert!(!focus_dismisses("idle", None, Some("com.apple.Terminal"), S3));
+        assert!(!focus_dismisses("attention", None, Some("com.apple.Terminal"), S3)); // needs 6s
+    }
 }

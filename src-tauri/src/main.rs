@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod chat_ax;
+mod focus;
 mod integrations;
 #[path = "shared.rs"]
 mod shared;
@@ -72,6 +73,7 @@ fn main() {
             server::spawn(handle.clone());
             state::spawn_timer(handle.clone());
             watcher::spawn(handle.clone());
+            focus::spawn(handle.clone());
             chat_ax::spawn(handle);
             Ok(())
         })

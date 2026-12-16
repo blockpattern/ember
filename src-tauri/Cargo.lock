@@ -778,6 +778,7 @@ dependencies = [
  "core-foundation",
  "core-foundation-sys",
  "notify",
+ "objc2-app-kit",
  "serde",
  "serde_json",
  "tauri",

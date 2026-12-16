@@ -53,7 +53,9 @@ fn run(args: &[String]) {
     }
     let Ok(v) = serde_json::from_str::<Value>(&buf) else { return };
     if let Some((state, detail)) = map_event(&v) {
-        shared::post_state("code", state, detail.as_deref());
+        // macOS sets this for processes started from a GUI app (Terminal, VS Code, ...).
+        let host = std::env::var("__CFBundleIdentifier").ok();
+        shared::post_state_app("code", state, detail.as_deref(), host.as_deref());
     }
 }
 

@@ -29,6 +29,9 @@ struct Payload {
     source: Source,
     state: String,
     detail: Option<String>,
+    /// Bundle id of the host app (macOS), used to dismiss review/attention on focus.
+    #[serde(default)]
+    app: Option<String>,
 }
 
 async fn post_state(State(app): State<AppHandle>, Json(p): Json<Payload>) -> StatusCode {
@@ -36,11 +39,15 @@ async fn post_state(State(app): State<AppHandle>, Json(p): Json<Payload>) -> Sta
         Source::Code => "code",
         Source::Chat => "chat",
     };
-    if crate::state::apply(&app, source, &p.state, p.detail) {
+    if crate::state::apply_full(&app, source, &p.state, p.detail, None, p.app) {
         StatusCode::NO_CONTENT
     } else {
         StatusCode::BAD_REQUEST
     }
+}
+
+async fn get_state(State(app): State<AppHandle>) -> Json<crate::state::StatePayload> {
+    Json(crate::state::current(&app))
 }
 
 /// Chrome's Private Network Access: public sites (claude.ai) calling 127.0.0.1
@@ -55,7 +62,7 @@ pub fn spawn(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let cors = CorsLayer::new().allow_origin(Any).allow_methods(Any).allow_headers(Any);
         let router = Router::new()
-            .route("/state", post(post_state))
+            .route("/state", post(post_state).get(get_state))
             .route("/health", get(|| async { "ok" }))
             .layer(cors)
             .layer(map_response(allow_private_network))
