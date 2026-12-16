@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "active": true,
+    "category": "DeveloperTool",
+    "shortDescription": "A tiny desktop companion that reacts to Claude Code and Claude",
+    "longDescription": "Ember is a small transparent overlay character that reacts to Claude Code and Claude Desktop in real time, and points at your screen when the work is ready to review.",
+    "copyright": "Copyright (c) 2026 Nickolas Kola",
+    "externalBin": ["binaries/ember-hook"],
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false
+      }
+    }
+  }
+}

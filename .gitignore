@@ -2,3 +2,6 @@ target/
 node_modules/
 src-tauri/gen/
 .DS_Store
+
+# Release sidecar binaries are built by scripts/prepare-sidecar.sh
+src-tauri/binaries/
