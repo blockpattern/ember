@@ -1,7 +1,7 @@
 //! Native menu (shared by the right-click popup and the tray icon), window
 //! placement and settings persistence.
 
-use crate::state::{self, Corner, Settings, Snapshot, StatePayload};
+use crate::state::{self, Corner, Settings, Snapshot, StatePayload, StatusText};
 use tauri::menu::{
     CheckMenuItem, CheckMenuItemBuilder, ContextMenu, Menu, MenuBuilder, MenuItem, MenuItemBuilder,
     SubmenuBuilder,
@@ -26,7 +26,7 @@ pub struct Handles {
     top: CheckMenuItem<Wry>,
     lock: CheckMenuItem<Wry>,
     click: CheckMenuItem<Wry>,
-    bubble: CheckMenuItem<Wry>,
+    status: [(StatusText, CheckMenuItem<Wry>); 3],
     hide: CheckMenuItem<Wry>,
     autostart: CheckMenuItem<Wry>,
     visibility: MenuItem<Wry>,
@@ -51,6 +51,7 @@ pub fn set_size(app: AppHandle, size: u32) {
 #[tauri::command]
 pub fn ack_pet(app: AppHandle) {
     let cur = state::current(&app);
+    state::acknowledge(&app);
     if matches!(cur.state.as_str(), "review" | "error") {
         state::apply(&app, &cur.source, "idle", None);
     }
@@ -69,11 +70,41 @@ pub fn get_snapshot(app: AppHandle) -> Snapshot {
 // ------------------------------------------------------------- settings
 
 pub fn load_settings(app: &AppHandle) -> Settings {
-    app.store("settings.json")
+    let mut s: Settings = app
+        .store("settings.json")
         .ok()
         .and_then(|st| st.get("settings"))
         .and_then(|v| serde_json::from_value(v).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    s.migrate();
+    s
+}
+
+fn status_id(m: StatusText) -> &'static str {
+    match m {
+        StatusText::Auto => "auto",
+        StatusText::Hover => "hover",
+        StatusText::Off => "off",
+    }
+}
+
+fn status_from_id(id: &str) -> StatusText {
+    match id {
+        "hover" => StatusText::Hover,
+        "off" => StatusText::Off,
+        _ => StatusText::Auto,
+    }
+}
+
+/// Change the status-text mode from the menu or the Setup window, keeping both in sync.
+pub fn set_status_text(app: &AppHandle, mode: StatusText) {
+    state::update_settings(app, |s| s.status_text = mode);
+    if let Some(h) = app.try_state::<Handles>() {
+        for (m, item) in &h.status {
+            let _ = item.set_checked(*m == mode);
+        }
+    }
+    state::emit_config(app);
 }
 
 pub fn save_settings(app: &AppHandle, s: &Settings) {
@@ -100,7 +131,18 @@ pub fn setup(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
     let top = check("top", "Always on Top", s.always_on_top)?;
     let lock = check("lock", "Lock Position", s.locked)?;
     let click = check("click", "Click-Through Mode", s.click_through)?;
-    let bubble = check("bubble", "Show Status Bubble", s.bubble)?;
+    let status = [
+        (StatusText::Auto, "Show on Activity"),
+        (StatusText::Hover, "Only on Hover"),
+        (StatusText::Off, "Hidden"),
+    ]
+    .map(|(mode, label)| {
+        let id = format!("status:{}", status_id(mode));
+        (
+            mode,
+            check(&id, label, s.status_text == mode).expect("menu item"),
+        )
+    });
     let hide = check("hide", "Hide Details (screen sharing)", s.hide_details)?;
     let setup = MenuItemBuilder::with_id("setup", "Setup & Status…").build(app)?;
     let autostart = check(
@@ -135,6 +177,11 @@ pub fn setup(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
         .separator()
         .text("size:custom", "Custom (slider)…")
         .build()?;
+    let status_menu = SubmenuBuilder::new(app, "Status Text")
+        .item(&status[0].1)
+        .item(&status[1].1)
+        .item(&status[2].1)
+        .build()?;
     let preview_menu = SubmenuBuilder::new(app, "Preview State")
         .text("preview:idle", "Idle (random)")
         .text("preview:idle:bed", "Idle: Bed")
@@ -154,6 +201,10 @@ pub fn setup(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
         .text("preview:attention", "Attention")
         .text("preview:review", "Ready for Review")
         .text("preview:error", "Error")
+        .separator()
+        .text("preview:agents:2", "Running 2 Agents")
+        .text("preview:agents:4", "Running 4 Agents")
+        .text("preview:agents:7", "Running 7 Agents")
         .build()?;
 
     let menu = MenuBuilder::new(app)
@@ -163,7 +214,7 @@ pub fn setup(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
         .item(&top)
         .item(&lock)
         .item(&click)
-        .item(&bubble)
+        .item(&status_menu)
         .item(&hide)
         .separator()
         .item(&corner_menu)
@@ -193,7 +244,7 @@ pub fn setup(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
         top,
         lock,
         click,
-        bubble,
+        status,
         hide,
         autostart,
         visibility,
@@ -240,11 +291,6 @@ fn on_menu(app: &AppHandle, id: &str) {
                 let _ = w.set_ignore_cursor_events(v);
             }
         }
-        "bubble" => {
-            let v = checked(&h.bubble);
-            state::update_settings(app, |s| s.bubble = v);
-            state::emit_config(app);
-        }
         "hide" => {
             let v = checked(&h.hide);
             state::update_settings(app, |s| s.hide_details = v);
@@ -289,6 +335,10 @@ fn on_menu(app: &AppHandle, id: &str) {
                 } else if let Ok(px) = n.parse::<u32>() {
                     set_size_inner(app, px);
                 }
+            } else if let Some(mode) = id.strip_prefix("status:") {
+                set_status_text(app, status_from_id(mode));
+            } else if let Some(n) = id.strip_prefix("preview:agents:") {
+                state::preview_agents(app, n.parse().unwrap_or(3));
             } else if let Some(rest) = id.strip_prefix("preview:") {
                 let mut it = rest.splitn(2, ':');
                 let st = it.next().unwrap_or("idle");

@@ -62,6 +62,7 @@ pub struct Status {
     pub chat: ChatStatus,
     pub autostart: bool,
     pub hide_details: bool,
+    pub status_text: state::StatusText,
     pub onboarded: bool,
 }
 
@@ -131,6 +132,7 @@ pub fn setup_status(app: AppHandle) -> Status {
         },
         autostart: app.autolaunch().is_enabled().unwrap_or(false),
         hide_details: s.hide_details,
+        status_text: s.status_text,
         onboarded: s.onboarded,
     }
 }
@@ -175,6 +177,11 @@ pub fn set_autostart(app: AppHandle, on: bool) -> bool {
 pub fn set_hide_details(app: AppHandle, on: bool) {
     state::update_settings(&app, |s| s.hide_details = on);
     ui::sync_hide_item(&app, on);
+}
+
+#[tauri::command]
+pub fn set_status_text(app: AppHandle, mode: state::StatusText) {
+    ui::set_status_text(&app, mode);
 }
 
 #[tauri::command]
