@@ -1,0 +1,14 @@
+name: Feature or animation idea
+description: Suggest a new state, idle activity, reaction or feature
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it be useful or fun?
