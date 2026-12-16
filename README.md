@@ -1,8 +1,9 @@
 <h1 align="center">Ember</h1>
 
 <p align="center">
-  A tiny desktop companion that reacts to <b>Claude Code</b> and <b>Claude</b> in real time.<br />
-  It codes, reads, searches and runs tests with Claude, then points at your screen when the work is ready to review.
+  <b>See what Claude is doing, at a glance, without clicking into anything.</b><br />
+  A tiny character on your desktop that shows the live status of your <b>Claude Code</b> and <b>Claude</b> work,<br />
+  across every window, terminal and editor, and tells you the moment something is ready for you.
 </p>
 
 <p align="center">
@@ -14,11 +15,15 @@
 
 > Ember is an independent, open-source project. It is not affiliated with, endorsed by, or sponsored by Anthropic. "Claude" is a trademark of Anthropic.
 
-## What it does
+## Why
 
-Ember is a small transparent character that floats above your other windows. It watches what Claude is doing and acts it out, so you can glance at the corner of your screen instead of the terminal.
+Claude works while you do something else. You alt-tab to a terminal to see if it is still thinking, whether it is stuck on a permission prompt, or whether it finished ten minutes ago.
 
-| What Claude is doing | What Ember does |
+Ember sits in the corner of your screen and shows all of that without you touching anything. Keep it small and let the animation tell you what is happening, or hover over it for the details. It works with every Claude Code window, in any terminal or editor, and with the Claude desktop app.
+
+## What you can see at a glance
+
+| What Claude is doing | What Ember shows |
 |---|---|
 | Thinking | Thought bubble, chin in hand |
 | Reading a file | Reads an open book |
@@ -28,14 +33,39 @@ Ember is a small transparent character that floats above your other windows. It 
 | Running tests | Ticks off a checklist |
 | Searching or fetching the web | Holds a globe |
 | Planning (todo lists, plan mode) | Writes a checklist |
-| Delegating to subagents | Sends mini copies of itself running |
+| Running sub-agents | Calls them in over a radio, with one mini Ember per agent |
 | Any other tool or MCP tool | Plugs in a tool |
 | Needs your input or permission | Jumps and waves |
 | Something failed | Dizzy, with stars |
 | **Finished, ready for you to review** | Points at a report on a laptop with both arms |
-| Idle | Naps in a bed, scrolls a phone, sips coffee, stretches, stargazes |
+| Nothing running | Naps in a bed, scrolls a phone, sips coffee, stretches, stargazes |
 
-Click it for a playful reaction. Ready-for-review and attention states clear on their own once you come back to the app Claude is running in.
+The *ready for review* and *needs you* states clear on their own once you come back to the app Claude is running in, so you never have to dismiss anything.
+
+### Parallel work
+
+When Claude runs several sub-agents at once, a **crew of mini Embers** appears along the bottom edge, one per running agent (up to four, then a `+N` badge). They pop in as agents start and pop out as they finish. With several chats going, Ember keeps count of those too.
+
+### Status text: always, on hover, or never
+
+Ember can label what it is doing, or stay completely clean. Choose in the right-click menu under **Status Text** or in Setup & Status:
+
+| Mode | Behaviour |
+|---|---|
+| **Show on activity** (default) | A short label appears when something happens, then fades. Hover for the details card. |
+| **Only on hover** | Nothing is shown until the mouse is over Ember. |
+| **Hidden** | No text at all. The animations do the talking. |
+
+The hover card shows what Claude is doing right now (for example `Coding · main.rs`), and, only when relevant, how many agents are running, how many chats are active, and how many finished chats are waiting for review:
+
+```
+● Coding · main.rs
+  3 agents · 2 chats · 1 to review
+```
+
+File names and commands can be hidden from the card too (**Hide Details**), which is handy when sharing your screen.
+
+Click Ember for a playful reaction.
 
 ## Install
 
@@ -87,23 +117,23 @@ Ember detects when a Chat reply starts and finishes through the macOS Accessibil
 
 - Everything stays on your computer. Ember makes **no network requests** and has no telemetry or accounts.
 - Hooks and the Accessibility watcher talk to Ember over `127.0.0.1:47821`. The server only accepts loopback requests and sends no CORS headers, so web pages cannot read or drive it. Any process on your own machine can still post a state; that is by design.
-- The status bubble can show file names and commands. Turn on **Hide Details** in the menu when screen sharing.
+- The status text can show file names and commands. Set it to **Hidden**, or turn on **Hide Details**, when screen sharing.
 - The only file Ember edits outside its own folder is `~/.claude/settings.json`, and only to add or remove its own hook entries.
 
 See [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## Using it
 
-Right-click the character (or use the menu-bar / tray icon) for: Pause Animations, Always on Top, Lock Position, Click-Through Mode, Show Status Bubble, Hide Details, Snap to Corner, Size, Preview State, Launch at Login, Setup & Status, Hide/Show and Quit.
+Right-click the character (or use the menu-bar / tray icon) for: Pause Animations, Always on Top, Lock Position, Click-Through Mode, Status Text, Hide Details, Snap to Corner, Size, Preview State, Launch at Login, Setup & Status, Hide/Show and Quit.
 
 - **Size:** Tiny 40 px to Huge 320 px, or **Custom (slider)** from 40 to 400 px. Hold Ctrl/Cmd/Option and scroll over the character to resize.
 - **Move:** drag it anywhere. It stays inside the visible screen.
 - **Click-Through** makes the character ignore the mouse; use the menu-bar/tray icon to turn it off.
-- **Preview State** plays any state so you can see the animations.
+- **Preview State** plays any state, and shows the crew with 2, 4 or 7 agents, so you can see the animations.
 
 ## How it works
 
-Three signal sources feed one small state machine. A frontend renders the result.
+Three signal sources feed one small state machine, which also counts sessions and sub-agents. A frontend renders the result.
 
 ```
 Claude Code hooks ──► ember-hook ──────┐
@@ -121,7 +151,9 @@ curl -X POST 127.0.0.1:47821/state \
   -d '{"source":"code","state":"coding","detail":"main.rs"}'
 ```
 
-`source` is `code` or `chat`. `state` is one of `idle thinking reading searching coding running testing browsing planning delegating toolcall attention review error`. `GET /state` returns the current state. An unknown state returns `400`.
+`source` is `code` or `chat`. `state` is one of `idle thinking reading searching coding running testing browsing planning delegating toolcall attention review error`. `GET /state` returns the current state plus `agents`, `working` and `review` counts. An unknown state returns `400`.
+
+To have your own tool counted as a session or sub-agent, also send `session`, `event` (`PreToolUse`, `PostToolUse`, `Stop`, `SessionEnd`), `tool` (`Task`) and `tool_use_id`, as Claude Code's hooks do.
 
 ## Development
 

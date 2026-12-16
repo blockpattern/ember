@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Status Text** setting: show a label on activity (default), only on hover, or not at all. Available in the menu and in Setup & Status.
+- **Hover card** with what Claude is doing right now and, when relevant, how many sub-agents are running, how many chats are active and how many are waiting for review.
+- **Crew of mini Embers**: one per running sub-agent (up to four, then a `+N` badge).
+- Sessions and sub-agents are counted from Claude Code hook metadata; `GET /state` reports `agents`, `working` and `review`.
+- Two new click reactions: shimmy and peekaboo. Preview menu entries for 2, 4 and 7 agents.
+
+### Changed
+- Click reactions no longer rotate the character (the spin and flip reactions are gone; the others were made rotation-free).
+- The old on/off "Show Status Bubble" setting is migrated to Status Text (off becomes Hidden).
+- While sub-agents are still running, a finished one keeps the pet in the delegating state instead of dropping back to thinking.
+
 ## [0.1.0] - 2026-12-16
 
 ### Added

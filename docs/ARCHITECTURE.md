@@ -12,6 +12,8 @@ src-tauri/src/
   chat_ax.rs       Claude Desktop Chat detection (macOS Accessibility API)
   watcher.rs       Claude Desktop MCP log watcher
   focus.rs         frontmost-app polling (macOS)
+  sessions.rs      counts working sessions, in-flight sub-agents and unreviewed work
+  hover.rs         polls the global cursor and tells the frontend when it is over the pet
   shared.rs        code shared with the helper binaries (HTTP post, hook install)
   bin/hook.rs      ember-hook: Claude Code hook -> state
   bin/mcp.rs       ember-mcp: optional stdio MCP status bridge
@@ -48,6 +50,22 @@ src/               frontend: index.html (pet), setup.html, settings.html, style.
 
 `Notification` events of type `idle_prompt` ("waiting for your input") are ignored so they do not knock the pet out of `review`.
 
+## Sessions and sub-agents
+
+The hook also sends `session_id`, the hook event name, the tool name and `tool_use_id`. `sessions.rs` keeps one record per session:
+
+- **working**: set by any event, cleared by `Stop` / `StopFailure` / `SessionEnd` or after 10 minutes of silence.
+- **agents**: a `Task` / `Agent` `PreToolUse` adds its `tool_use_id`; the matching `PostToolUse` or `PostToolUseFailure` removes it. `Stop` clears them all, and entries older than 30 minutes are dropped.
+- **review**: set by `Stop`, cleared by new work in that session, by clicking the pet, or by coming back to the app (focus dismissal).
+
+Claude Desktop Chat counts as one session with the fixed id `chat`. The three counts ride along on every `state-changed` event and on `GET /state`. While sub-agents are still running, a finished one does not drop the pet back to `thinking`; it stays in `delegating`.
+
+## Status text
+
+`Settings.status_text` is `auto`, `hover` or `off`. The frontend renders one card with a main line (`state · detail`) and an optional second line of counts. `auto` shows it briefly on activity and on hover, `hover` only while hovering, `off` never. Hover comes from `hover.rs`: the webview of an overlay app does not get mouse-move events when another app is active, so the backend compares the global cursor with the pet's rectangle (which depends on the snapped corner) and emits `hover-changed`. Set `EMBER_HOVER_DEBUG=1` to log transitions.
+
+The crew of mini Embers (`#crew` in `index.html`, built in `pet.js`) is drawn from the `agents` count, independent of the main state.
+
 ## Timeouts
 
 A state falls back to `idle` after this much silence: `thinking` 180 s (a streamed answer emits no hook events), tool states 60 s, `attention` 600 s, `review` 900 s, `error` 6 s. `review`, `error` and `attention` are also cleared by focus (below).
@@ -72,3 +90,5 @@ Claude Code hooks and the Chat watcher can both see the same Claude Desktop wind
 1. Add it to `STATES` and `hold_secs` in `state.rs`, and to `STATES` in `bin/mcp.rs`.
 2. Map the trigger in `bin/hook.rs` (`tool_state` / `map_event`) with a test.
 3. Add the props and pose in `index.html` / `style.css`, a label in `pet.js`, and a Preview menu entry in `ui.rs`.
+
+Click reactions live in `style.css` (`rx-*` keyframes) and `pet.js` (`REACT`). They must not rotate the character.
