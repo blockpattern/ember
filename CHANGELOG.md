@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-16
+
 ### Added
 - **Color** setting: orange (default) or white Ember, in the menu and in Setup & Status.
 - **Status Text** setting: show a label on activity (default), only on hover, or not at all. Available in the menu and in Setup & Status.

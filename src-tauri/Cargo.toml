@@ -1,6 +1,6 @@
 [package]
 name = "ember"
-version = "0.1.0"
+version = "0.1.1"
 description = "A tiny desktop companion that reacts to Claude Code and Claude in real time"
 authors = ["Nickolas Kola"]
 license = "MIT"
