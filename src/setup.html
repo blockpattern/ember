@@ -24,6 +24,7 @@
   code { font: 11px ui-monospace, Menlo, Consolas, monospace; background: #8882; padding: 1px 5px; border-radius: 5px; }
   .events { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
   label.opt { display: flex; align-items: center; gap: 9px; padding: 5px 0; cursor: pointer; }
+  select { font: inherit; padding: 3px 6px; border-radius: 7px; border: 1px solid var(--line); background: #8881; color: inherit; margin-left: auto; max-width: 250px; }
   .try { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
   .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
   .err { color: var(--bad); margin-top: 8px; font-size: 12px; user-select: text; }
@@ -55,7 +56,14 @@
   <section class="card">
     <div class="head"><h2>Preferences</h2></div>
     <label class="opt"><input type="checkbox" id="autostart" /> Launch at login</label>
-    <label class="opt"><input type="checkbox" id="hide" /> Hide file names and commands in the status bubble (good for screen sharing)</label>
+    <label class="opt">Status text
+      <select id="status">
+        <option value="auto">Show on activity (and on hover)</option>
+        <option value="hover">Only when I hover over Ember</option>
+        <option value="off">Hidden: animations only</option>
+      </select>
+    </label>
+    <label class="opt"><input type="checkbox" id="hide" /> Hide file names and commands in the status text (good for screen sharing)</label>
   </section>
 
   <section class="card">
@@ -104,7 +112,7 @@
     } else {
       chip($('chat-chip'), 'Needs permission', 'bad'); $('chat-btn').hidden = false; $('chat-steps').hidden = !accessAsked;
     }
-    $('autostart').checked = s.autostart; $('hide').checked = s.hide_details;
+    $('autostart').checked = s.autostart; $('hide').checked = s.hide_details; $('status').value = s.status_text || 'auto';
   }
 
   const refresh = () => inv('setup_status').then(render).catch(() => {});
@@ -114,6 +122,7 @@
   $('code-off').onclick = () => act($('code-off'), () => inv('disconnect_code'));
   $('chat-btn').onclick = async () => { accessAsked = true; await inv('request_accessibility'); setTimeout(() => inv('open_accessibility_settings'), 600); $('chat-steps').hidden = false; };
   $('autostart').onchange = (e) => inv('set_autostart', { on: e.target.checked }).then(refresh);
+  $('status').onchange = (e) => inv('set_status_text', { mode: e.target.value }).then(refresh);
   $('hide').onchange = (e) => inv('set_hide_details', { on: e.target.checked }).then(refresh);
   $('skip').onclick = $('done').onclick = () => inv('finish_setup');
   [['Thinking', 'thinking'], ['Coding', 'coding'], ['Running', 'running'], ['Browsing', 'browsing'], ['Needs you', 'attention'], ['Ready for review', 'review'], ['Idle', 'idle']].forEach(([n, v]) => {

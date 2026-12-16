@@ -10,7 +10,7 @@
   <!-- #root: data-state (idle|thinking|reading|searching|coding|running|testing|browsing|planning|delegating|toolcall|attention|review|error|paused)
        data-variant (idle only): bed|phone|coffee|stretch|stargaze -->
   <div id="root" class="br" data-state="idle" data-variant="">
-    <div id="pill" class="pill"><i id="pill-dot"></i><span id="pill-text"></span></div>
+    <div id="pill" class="pill"><div class="pl-main"><i id="pill-dot"></i><span id="pill-text"></span></div><div class="pl-sub" id="pill-sub"></div></div>
 
     <div id="stage">
       <svg id="pet" viewBox="0 0 200 200" aria-hidden="true">
@@ -477,7 +477,6 @@
 
           <!-- delegating: mini copies -->
           <g class="prop p-delegating">
-            <g class="minis"></g>
             <g class="signal"><path class="sg sg1" d="M146 109Q151 114 146 119"/><path class="sg sg2" d="M152 103Q161 114 152 125"/></g>
           </g>
         </g>
@@ -566,6 +565,8 @@
             <rect x="163" y="22" width="5.6" height="16" rx="2.4" fill="#fff"/><rect x="172.4" y="22" width="5.6" height="16" rx="2.4" fill="#fff"/>
           </g>
         </g>
+        <!-- the crew: one mini Ember per running sub-agent (built by pet.js) -->
+        <g id="crew"></g>
       </svg>
       <div id="fx" aria-hidden="true"></div>
     </div>
