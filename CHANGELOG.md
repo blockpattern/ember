@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-16
+
 ### Added
 - Transparent, always-on-top overlay pet (Tauri v2) with native menu and tray icon.
 - Claude Code integration through a hook binary, with per-tool states: reading, searching, coding, running, testing, browsing, planning, delegating, tool call, attention, error and ready-for-review.
