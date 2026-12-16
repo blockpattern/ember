@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Pet Size</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 13px -apple-system, "Segoe UI", system-ui, sans-serif; margin: 0; padding: 18px 20px; user-select: none; }
+  h1 { font-size: 13px; margin: 0 0 14px; font-weight: 600; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  input[type=range] { flex: 1; accent-color: #d97757; }
+  output { width: 54px; text-align: right; font-variant-numeric: tabular-nums; }
+  .presets { display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
+  button { font: inherit; padding: 3px 9px; border-radius: 6px; border: 1px solid #8884; background: #8881; color: inherit; cursor: pointer; }
+  button:hover { background: #d9775722; }
+  p { margin: 12px 0 0; opacity: .6; font-size: 11px; }
+</style>
+</head>
+<body>
+  <h1>Pet size</h1>
+  <div class="row"><input id="s" type="range" min="40" max="400" step="1" /><output id="o">120px</output></div>
+  <div class="presets" id="p"></div>
+  <p>Tip: hold Ctrl/Cmd/Option and scroll over the pet to resize it.</p>
+<script>
+  const T = window.__TAURI__, s = document.getElementById('s'), o = document.getElementById('o');
+  const show = v => { s.value = v; o.textContent = v + 'px'; };
+  [['Tiny',40],['Small',80],['Medium',120],['Large',160],['XL',240],['Huge',320],['Max',400]].forEach(([n,v]) => {
+    const b = document.createElement('button'); b.textContent = n; b.onclick = () => { show(v); T.core.invoke('set_size', { size: v }); };
+    document.getElementById('p').append(b);
+  });
+  s.addEventListener('input', () => { show(+s.value); T.core.invoke('set_size', { size: +s.value }); });
+  T.core.invoke('get_snapshot').then(x => show(x.config.size));
+  T.event.listen('config-changed', e => show(e.payload.size));
+</script>
+</body>
+</html>

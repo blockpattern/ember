@@ -1,0 +1,483 @@
+/* Claude Pet: one character, per-state props/poses toggled by #root[data-state] (+ [data-variant] while idle).
+   Rules: transparent window, the pet is never semi-transparent, CSS animations only, everything scales with --size. */
+:root {
+  --size: 120px;
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --soft: cubic-bezier(.45, 0, .25, 1);
+  --pop: cubic-bezier(.2, .75, .3, 1.25);
+}
+
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; cursor: grab; }
+body { font: 600 11px/1.2 -apple-system, "Segoe UI", system-ui, sans-serif; }
+
+/* ---------- layout: character hugs the snapped corner ---------- */
+#root { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; background: transparent; }
+#root.bl { align-items: flex-start; }
+#root.tr, #root.tl { flex-direction: column-reverse; justify-content: flex-end; }
+#root.tl { align-items: flex-start; }
+#root.tr { align-items: flex-end; }
+#stage { position: relative; width: var(--size); height: var(--size); flex: none; background: transparent; }
+#pet, .pill { pointer-events: none; }
+#pet { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1.5px 2px rgba(40, 18, 8, .22)); }
+
+/* ---------- status pill (dark, solid; only the fade uses opacity) ---------- */
+.pill {
+  --pf: clamp(8px, calc(var(--size) * .085), 12px);
+  display: flex; align-items: center; gap: calc(var(--pf) * .55); height: calc(var(--pf) * 2.1); max-width: min(196px, 100%);
+  padding: 0 calc(var(--pf) * .95) 0 calc(var(--pf) * .8); margin: 3px 0; font-size: var(--pf); line-height: 1;
+  color: #fff; background: #2a211b; border-radius: 99px; white-space: nowrap;
+  opacity: 0; transform: translateY(4px) scale(.96); transition: opacity .35s ease, transform .35s var(--spring);
+}
+#root.tl .pill, #root.tr .pill { transform: translateY(-4px) scale(.96); }
+.pill.show { opacity: 1; transform: none; }
+.pill i { width: .62em; height: .62em; border-radius: 50%; background: #d97757; flex: none; }
+.pill span { overflow: hidden; text-overflow: ellipsis; }
+#root[data-state="attention"] .pill i { background: #ffc233; }
+#root[data-state="error"] .pill i { background: #ff6b5e; }
+#root[data-state="review"] .pill i { background: #43d283; }
+#root[data-state="testing"] .pill i { background: #59d38c; }
+#root[data-state="paused"] .pill i { background: #8a8f98; }
+
+/* ---------- svg defaults ---------- */
+:where(#pet *) { transform-box: fill-box; transform-origin: center; }
+:where(#pet) [transform] { transform-box: view-box; transform-origin: 0 0; }
+.prop { display: none; }
+#char, .arm, .hand, .held, .flip, .flip-l, .eyes, .spiral, .orbit-a, .lp-lines, .tm-lines, .ear-l, .ear-r, .tuft, .abub1, .abub2, .row { transform-box: view-box; }
+
+/* ---------- face ---------- */
+#root {
+  --gx: 0px; --gy: 0px; --fx: 0px; --fy: 0px; --lid: -46px; --bl: 0deg; --br: 0deg; --by: 0px;
+}
+.face { translate: var(--fx) var(--fy); transition: translate .45s var(--spring); }
+.pupil { translate: var(--gx) var(--gy); transition: translate .4s var(--spring); }
+.lid { translate: 0 var(--lid); transition: translate .28s ease; }
+.eyes { transform-origin: 100px 124px; animation: blink 5.2s infinite; }
+.eye-r .pupil { }
+.brow { fill: none; stroke: #8a3f26; stroke-width: 3.6; stroke-linecap: round; }
+.brow-l { transform: translateY(var(--by)) rotate(var(--bl)); transition: transform .35s var(--spring); }
+.brow-r { transform: translateY(var(--by)) rotate(var(--br)); transition: transform .35s var(--spring); }
+.eyes-happy, .eyes-sleep, .eyes-dizzy, .goggles, .sweat, .mth { display: none; }
+.eyes-happy path, .eyes-sleep path { fill: none; stroke: #3a2218; stroke-width: 3.8; stroke-linecap: round; }
+.spiral { fill: none; stroke: #3a2218; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.spiral-l { transform-origin: 80px 124px; } .spiral-r { transform-origin: 120px 124px; }
+.mth { fill: none; stroke: #3a2218; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+.m-o, .m-grin, .m-yawn { stroke: none; }
+
+/* default mouth */
+#root .m-smile { display: inline; }
+
+/* mouth map: which mouth each state wears (everything else keeps the smile) */
+#root:is([data-state=thinking], [data-state=reading]) .m-smile { display: none; }
+#root:is([data-state=thinking], [data-state=reading]) .m-flat { display: inline; }
+#root:is([data-state=coding], [data-state=running], [data-state=searching], [data-state=toolcall]) .m-smile { display: none; }
+#root:is([data-state=coding], [data-state=running], [data-state=searching], [data-state=toolcall]) .m-smirk { display: inline; }
+#root:is([data-state=browsing], [data-state=attention]) .m-smile { display: none; }
+#root:is([data-state=browsing], [data-state=attention]) .m-o { display: inline; }
+#root[data-state=error] .m-smile { display: none; }
+#root[data-state=error] .m-wavy { display: inline; }
+#root[data-state=review] .m-smile { display: none; }
+#root[data-state=review] .m-grin { display: inline; }
+#root[data-state=delegating] .m-smile { display: none; }
+#root[data-state=delegating] .m-grin { display: inline; }
+#root[data-state=paused] .m-smile { display: none; }
+#root[data-state=paused] .m-flat { display: inline; }
+#root[data-state=testing] .m-smile { display: none; }
+#root[data-state=testing] .m-smirk { display: inline; }
+
+/* ---------- limbs ---------- */
+.arm { transition: transform .5s var(--spring); animation: sway 4.2s ease-in-out infinite; }
+.arm-l { transform-origin: 48px 148px; --a: 5deg; --e: .85; transform: rotate(var(--a)) scale(1, var(--e)); }
+.arm-r { transform-origin: 152px 148px; --a: -5deg; --e: .85; transform: rotate(var(--a)) scale(1, var(--e)); animation-direction: reverse; }
+.hand { transform-origin: 0 26px; transform: scale(1, calc(1 / var(--e))); transition: transform .5s var(--spring); }
+.hp, .held, .held > * { display: none; }
+.held { transform-origin: 0 26px; transform: rotate(calc(-1 * var(--a))); }
+.sl { stroke: #a84e30; stroke-width: 1.2; }
+
+/* ---------- character base motion ---------- */
+#char { transform-origin: 100px 170px; animation: breathe 4s ease-in-out infinite; transition: transform .55s var(--spring); }
+.ear-l { transform-origin: 72px 92px; animation: ear 5s ease-in-out infinite; }
+.ear-r { transform-origin: 128px 92px; animation: ear 5s ease-in-out .4s infinite reverse; }
+.tuft { transform-origin: 100px 82px; animation: tuft 3.2s ease-in-out infinite; }
+#root.pop #char { animation: popin .5s var(--pop) !important; }
+
+@keyframes breathe { 0%, 100% { scale: 1 1; } 50% { scale: 1.018 .974; } }
+@keyframes blink { 0%, 93%, 100% { scale: 1 1; } 96% { scale: 1 .08; } }
+@keyframes sway { 0%, 100% { rotate: 2.5deg; } 50% { rotate: -2.5deg; } }
+@keyframes ear { 0%, 88%, 100% { rotate: 0deg; } 92% { rotate: -9deg; } 96% { rotate: 4deg; } }
+@keyframes tuft { 0%, 100% { rotate: -3deg; } 50% { rotate: 4deg; } }
+@keyframes popin { 0% { scale: 1 1; translate: 0 0; } 25% { scale: 1.12 .84; } 55% { scale: .94 1.12; translate: 0 -10px; } 100% { scale: 1 1; translate: 0 0; } }
+@keyframes spin { to { rotate: 360deg; } }
+@keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -2px; } }
+@keyframes caret { 50% { visibility: hidden; } }
+@keyframes tap { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3.4px; } }
+@keyframes twinkle { 0%, 100% { scale: .4; } 50% { scale: 1.1; } }
+@keyframes scanx { 0%, 8% { translate: -3px var(--gy); } 46%, 54% { translate: 3px var(--gy); } 92%, 100% { translate: -3px var(--gy); } }
+
+/* ================= IDLE ================= */
+/* ---- bed ---- */
+#root[data-state=idle][data-variant=bed] { --fy: 2px; }
+#root[data-state=idle][data-variant=bed] .p-bed-back, #root[data-state=idle][data-variant=bed] .p-bed-front, #root[data-state=idle][data-variant=bed] .p-zzz { display: block; }
+#root[data-state=idle][data-variant=bed] .bed { animation: bedin .9s var(--pop) both; }
+#root[data-state=idle][data-variant=bed] .bed-b { animation-delay: .06s; }
+#root[data-state=idle][data-variant=bed] #char { animation: bedhop .95s .95s var(--soft) both, bedbreath 4.4s 1.9s ease-in-out infinite; }
+#root[data-state=idle][data-variant=bed] .eyes { animation: eyesoff 0s 1.5s both; }
+#root[data-state=idle][data-variant=bed] .eyes-sleep { display: inline; animation: eyeson 0s 1.5s both; }
+#root[data-state=idle][data-variant=bed] .arm { display: none; }
+#root[data-state=idle][data-variant=bed] .ground { display: none; }
+#root[data-state=idle][data-variant=bed] .z { animation: zfloat 3.6s ease-in-out infinite both; }
+#root[data-state=idle][data-variant=bed] .z1 { animation-delay: 2s; }
+#root[data-state=idle][data-variant=bed] .z2 { animation-delay: 3.2s; }
+#root[data-state=idle][data-variant=bed] .z3 { animation-delay: 4.4s; }
+@keyframes bedin { 0% { translate: 150px 0; } 100% { translate: 0 0; } }
+@keyframes bedhop { 0% { translate: 0 0; rotate: 0deg; scale: 1 1; } 18% { scale: 1.1 .88; } 50% { translate: 0 -38px; rotate: -5deg; scale: .96 1.06; } 85% { translate: 0 6px; rotate: -8deg; scale: 1.08 .92; } 100% { translate: 0 4px; rotate: -7deg; scale: 1 1; } }
+@keyframes bedbreath { 0%, 100% { translate: 0 4px; rotate: -7deg; scale: 1 1; } 50% { translate: 0 4px; rotate: -7deg; scale: 1.025 1.03; } }
+@keyframes eyesoff { to { visibility: hidden; } }
+@keyframes eyeson { from { visibility: hidden; } to { visibility: visible; } }
+@keyframes zfloat { 0% { opacity: 0; translate: -4px 8px; scale: .5; } 25% { opacity: 1; } 100% { opacity: 0; translate: 10px -22px; scale: 1.15; } }
+
+/* ---- phone ---- */
+#root[data-state=idle][data-variant=phone] { --gx: 4px; --gy: 4px; --fx: 6px; --fy: 2px; --lid: -36px; }
+#root[data-state=idle][data-variant=phone] .p-phone { display: block; }
+#root[data-state=idle][data-variant=phone] .glow { display: inline; animation: glowp 2.4s ease-in-out infinite; }
+#root[data-state=idle][data-variant=phone] .arm-r { display: none; }
+#root[data-state=idle][data-variant=phone] #char { animation: breathe 4s ease-in-out infinite, phonelaugh 7s infinite; }
+#root[data-state=idle][data-variant=phone] .m-smile { animation: smilev 7s infinite; }
+#root[data-state=idle][data-variant=phone] .m-grin { display: inline; animation: grinv 7s infinite; }
+#root[data-state=idle][data-variant=phone] .feed { animation: feed 2.4s var(--soft) infinite; }
+#root[data-state=idle][data-variant=phone] .thumb { animation: thumb 2.4s var(--soft) infinite; }
+.glow { display: none; }
+@keyframes feed { 0%, 12% { translate: 0 0; } 45%, 62% { translate: 0 -22px; } 95%, 100% { translate: 0 -44px; } }
+@keyframes thumb { 0%, 12% { translate: 0 0; } 30% { translate: 0 -9px; } 45% { translate: 0 0; } 62% { translate: 0 0; } 80% { translate: 0 -9px; } 100% { translate: 0 0; } }
+@keyframes glowp { 0%, 100% { scale: 1; } 50% { scale: 1.08; } }
+@keyframes smilev { 0%, 62% { visibility: visible; } 64%, 86% { visibility: hidden; } 88%, 100% { visibility: visible; } }
+@keyframes grinv { 0%, 62% { visibility: hidden; } 64%, 86% { visibility: visible; } 88%, 100% { visibility: hidden; } }
+@keyframes phonelaugh { 0%, 62% { translate: 0 0; } 66% { translate: 0 -3px; } 70% { translate: 0 0; } 74% { translate: 0 -3px; } 78% { translate: 0 0; } 82% { translate: 0 -2px; } 86%, 100% { translate: 0 0; } }
+
+/* ---- coffee ---- */
+#root[data-state=idle][data-variant=coffee] { --gy: 4px; --lid: -32px; }
+#root[data-state=idle][data-variant=coffee] .p-coffee { display: block; }
+#root[data-state=idle][data-variant=coffee] .arm-l { --a: -58deg; --e: 1.62; animation: sipL 5s var(--soft) infinite; }
+#root[data-state=idle][data-variant=coffee] .arm-r { --a: 58deg; --e: 1.62; animation: sipR 5s var(--soft) infinite; }
+#root[data-state=idle][data-variant=coffee] .mug-g { animation: sip 5s var(--soft) infinite; }
+#root[data-state=idle][data-variant=coffee] .eyes { animation: blink 5.2s infinite, eyesip 5s infinite; }
+#root[data-state=idle][data-variant=coffee] .eyes-happy { display: inline; animation: happyv 5s infinite; }
+#root[data-state=idle][data-variant=coffee] .steam { animation: steam 2.4s ease-out infinite; }
+#root[data-state=idle][data-variant=coffee] .st2 { animation-delay: .8s; } #root[data-state=idle][data-variant=coffee] .st3 { animation-delay: 1.6s; }
+.steam { fill: none; stroke: #ffffff; stroke-width: 3; stroke-linecap: round; }
+@keyframes sip { 0%, 30% { translate: 0 0; rotate: 0deg; } 46%, 66% { translate: 0 -13px; rotate: -7deg; } 82%, 100% { translate: 0 0; rotate: 0deg; } }
+@keyframes sipL { 0%, 30% { transform: rotate(-58deg) scale(1, 1.62); } 46%, 66% { transform: rotate(-73deg) scale(1, 1.45); } 82%, 100% { transform: rotate(-58deg) scale(1, 1.62); } }
+@keyframes sipR { 0%, 30% { transform: rotate(58deg) scale(1, 1.62); } 46%, 66% { transform: rotate(73deg) scale(1, 1.45); } 82%, 100% { transform: rotate(58deg) scale(1, 1.62); } }
+@keyframes eyesip { 0%, 44%, 68%, 100% { visibility: visible; } 46%, 66% { visibility: hidden; } }
+@keyframes happyv { 0%, 44%, 68%, 100% { visibility: hidden; } 46%, 66% { visibility: visible; } }
+@keyframes steam { 0% { stroke-dasharray: 0 40; translate: 0 4px; opacity: 1; } 60% { stroke-dasharray: 26 40; opacity: 1; } 100% { stroke-dasharray: 26 40; translate: 0 -8px; opacity: 0; } }
+
+/* ---- stretch ---- */
+#root[data-state=idle][data-variant=stretch] { --lid: -46px; }
+#root[data-state=idle][data-variant=stretch] #char { animation: stretchbody 4.6s var(--soft) 1 forwards; }
+#root[data-state=idle][data-variant=stretch] .arm-l { animation: stretchL 4.6s var(--soft) 1 forwards; }
+#root[data-state=idle][data-variant=stretch] .arm-r { animation: stretchR 4.6s var(--soft) 1 forwards; }
+#root[data-state=idle][data-variant=stretch] .hand { animation: stretchH 4.6s var(--soft) 1 forwards; }
+#root[data-state=idle][data-variant=stretch] .eyes { animation: eyesip2 4.6s 1 forwards; }
+#root[data-state=idle][data-variant=stretch] .eyes-happy { display: inline; animation: happyv2 4.6s 1 forwards; }
+#root[data-state=idle][data-variant=stretch] .m-smile { animation: smilev2 4.6s 1 forwards; }
+#root[data-state=idle][data-variant=stretch] .m-yawn { display: inline; animation: yawnv 4.6s 1 forwards; }
+@keyframes stretchbody { 0%, 12%, 100% { scale: 1 1; translate: 0 0; } 32%, 60% { scale: .95 1.1; } 40%, 52% { scale: .94 1.12; } 70% { scale: 1.05 .95; } 82% { scale: .99 1.01; } }
+@keyframes stretchL { 0%, 12%, 100% { transform: rotate(5deg) scale(1, .85); } 34%, 60% { transform: rotate(176deg) scale(1, 2.5); } 72% { transform: rotate(40deg) scale(1, 1); } 82% { transform: rotate(0deg) scale(1, .9); } }
+@keyframes stretchR { 0%, 12%, 100% { transform: rotate(-5deg) scale(1, .85); } 34%, 60% { transform: rotate(-176deg) scale(1, 2.5); } 72% { transform: rotate(-40deg) scale(1, 1); } 82% { transform: rotate(0deg) scale(1, .9); } }
+@keyframes stretchH { 0%, 12%, 100% { transform: scale(1, 1.18); } 34%, 60% { transform: scale(1, .4); } 72% { transform: scale(1, 1); } 82% { transform: scale(1, 1.11); } }
+@keyframes eyesip2 { 0%, 22%, 74%, 100% { visibility: visible; } 26%, 70% { visibility: hidden; } }
+@keyframes happyv2 { 0%, 22%, 74%, 100% { visibility: hidden; } 26%, 70% { visibility: visible; } }
+@keyframes smilev2 { 0%, 22%, 74%, 100% { visibility: visible; } 26%, 70% { visibility: hidden; } }
+@keyframes yawnv { 0%, 22%, 74%, 100% { visibility: hidden; } 26%, 70% { visibility: visible; } }
+
+/* ---- stargaze ---- */
+#root[data-state=idle][data-variant=stargaze] { --gx: 3px; --gy: -4px; --fy: -5px; --fx: 3px; --by: -3px; --lid: -50px; }
+#root[data-state=idle][data-variant=stargaze] .p-star-back { display: block; }
+#root[data-state=idle][data-variant=stargaze] #char { animation: breathe 4.4s ease-in-out infinite, gazetilt 6s ease-in-out infinite; }
+#root[data-state=idle][data-variant=stargaze] .m-smile { display: none; }
+#root[data-state=idle][data-variant=stargaze] .m-o { display: inline; transform: scale(.7); }
+#root[data-state=idle][data-variant=stargaze] .arm-l { --a: 28deg; --e: .85; }
+#root[data-state=idle][data-variant=stargaze] .tw { animation: twinkle 2.2s ease-in-out infinite; }
+#root[data-state=idle][data-variant=stargaze] .tw2 { animation-delay: -.4s; } #root[data-state=idle][data-variant=stargaze] .tw3 { animation-delay: -.9s; }
+#root[data-state=idle][data-variant=stargaze] .tw4 { animation-delay: -1.3s; } #root[data-state=idle][data-variant=stargaze] .tw5 { animation-delay: -1.7s; } #root[data-state=idle][data-variant=stargaze] .tw6 { animation-delay: -.2s; }
+#root[data-state=idle][data-variant=stargaze] .shoot { animation: shoot 5s linear infinite; }
+.shoot { translate: 190px 20px; }
+@keyframes gazetilt { 0%, 100% { rotate: -2deg; } 50% { rotate: 3deg; } }
+@keyframes shoot { 0%, 60% { translate: 190px 20px; opacity: 0; } 62% { opacity: 1; } 78% { translate: 70px 70px; opacity: 1; } 80%, 100% { translate: 60px 74px; opacity: 0; } }
+
+/* ================= WORKING STATES ================= */
+/* ---- thinking ---- */
+#root[data-state=thinking] { --gx: 4px; --gy: -4px; --fx: 5px; --fy: -3px; --lid: -42px; --bl: -12deg; --br: 7deg; --by: -2px; }
+#root[data-state=thinking] .p-thinking { display: block; }
+#root[data-state=thinking] #char { animation: breathe 4s ease-in-out infinite, thinktilt 3.6s ease-in-out infinite; }
+#root[data-state=thinking] .arm-r { --a: 77deg; --e: 1.74; animation: chin 1.8s ease-in-out infinite; }
+#root[data-state=thinking] .tcloud { animation: bob 2.6s ease-in-out infinite; }
+#root[data-state=thinking] .gear2 { animation: spin 3s linear infinite; }
+#root[data-state=thinking] .cd { animation: dotp 1.2s ease-in-out infinite; } #root[data-state=thinking] .cd2 { animation-delay: .2s; } #root[data-state=thinking] .cd3 { animation-delay: .4s; }
+#root[data-state=thinking] .tb { animation: dotp 1.6s ease-in-out infinite; } #root[data-state=thinking] .tb2 { animation-delay: .25s; }
+@keyframes thinktilt { 0%, 100% { rotate: 4deg; } 50% { rotate: 7.5deg; } }
+@keyframes chin { 0%, 100% { rotate: 0deg; } 50% { rotate: 3deg; } }
+@keyframes dotp { 0%, 100% { scale: .55; } 40% { scale: 1.25; } 70% { scale: 1; } }
+
+/* ---- reading ---- */
+#root[data-state=reading] { --gy: 5px; --lid: -34px; --by: -1px; }
+#root[data-state=reading] .p-reading { display: block; }
+#root[data-state=reading] .arm-l { --a: -29deg; --e: .96; } #root[data-state=reading] .arm-r { --a: 31deg; --e: .9; }
+#root[data-state=reading] .pupil { animation: scanx 2.4s ease-in-out infinite; }
+#root[data-state=reading] .bk { animation: bob 3s ease-in-out infinite; }
+#root[data-state=reading] .flip, #root[data-state=reading] .flip-l { transform-origin: 100px 0; animation: flip 4s infinite; }
+@keyframes flip { 0%, 66% { scale: 1 1; } 72% { scale: .08 1; } 80%, 94% { scale: -1 1; } 94.1%, 100% { scale: 1 1; } }
+
+/* ---- searching ---- */
+#root[data-state=searching] { --gy: 5px; --lid: -40px; --by: -3px; --bl: 5deg; --br: -5deg; }
+#root[data-state=searching] .p-searching { display: block; }
+#root[data-state=searching] .pupil { animation: scanx 2.8s var(--soft) infinite; }
+#root[data-state=searching] .arm-r { animation: searchArm 1.4s var(--soft) infinite alternate; }
+#root[data-state=searching] .arm-r .hand { animation: searchHand 1.4s var(--soft) infinite alternate; }
+#root[data-state=searching] .mag { animation: searchMag 1.4s var(--soft) infinite alternate; }
+#root[data-state=searching] .fi { animation: bob 2s ease-in-out infinite; }
+#root[data-state=searching] .fi2, #root[data-state=searching] .fi4 { animation-delay: -.7s; } #root[data-state=searching] .fi3 { animation-delay: -1.2s; }
+@keyframes searchArm { from { transform: rotate(16deg) scale(1, 1.68); } to { transform: rotate(40.6deg) scale(1, 2.13); } }
+@keyframes searchHand { from { transform: scale(1, .595); } to { transform: scale(1, .469); } }
+@keyframes searchMag { from { translate: 0 0; } to { translate: -24px 0; } }
+
+/* ---- coding ---- */
+#root[data-state=coding] { --gy: 5px; --lid: -36px; --bl: 9deg; --br: -9deg; --by: 1px; }
+#root[data-state=coding] .p-coding, #root[data-state=coding] .p-codefx { display: block; }
+#root[data-state=coding] .arm { display: none; }
+#root[data-state=coding] #char { animation: breathe 4s ease-in-out infinite, nod .56s ease-in-out infinite; }
+#root[data-state=coding] .ph-a, #root[data-state=running] .ph-a { animation: tap .34s ease-in-out infinite; }
+#root[data-state=coding] .ph-b, #root[data-state=running] .ph-b { animation: tap .34s ease-in-out .17s infinite; }
+#root[data-state=coding] .lp-lines { animation: codescroll 1.6s steps(4) infinite; }
+#root[data-state=coding] .caret, #root[data-state=running] .caret { animation: caret .8s steps(1) infinite; }
+#root[data-state=coding] .lp { animation: bob 1.2s ease-in-out infinite; }
+.cc { font-size: var(--fs); stroke: #2b2118; stroke-width: 2.6px; paint-order: stroke; stroke-linejoin: round; animation: codepop 1s var(--d) cubic-bezier(.2, .7, .3, 1) infinite; }
+@keyframes nod { 0%, 100% { translate: 0 0; } 50% { translate: 0 1.6px; } }
+@keyframes codescroll { to { translate: 0 -28px; } }
+@keyframes codepop { 0% { translate: 0 0; scale: .3; rotate: 0deg; opacity: 0; } 14% { opacity: 1; scale: 1.18; } 100% { translate: var(--dx) var(--dy); rotate: var(--r); scale: .85; opacity: 0; } }
+
+/* ---- running (terminal) ---- */
+#root[data-state=running] { --gy: 5px; --gx: -2px; --lid: -38px; --bl: 8deg; --br: -8deg; }
+#root[data-state=running] .p-running { display: block; }
+#root[data-state=running] .arm { display: none; }
+#root[data-state=running] #char { animation: breathe 4s ease-in-out infinite, nod .7s ease-in-out infinite; }
+#root[data-state=running] .tm-lines { animation: tmscroll 2.4s steps(8) infinite; }
+#root[data-state=running] .gear-g { translate: 158px 135px; }
+#root[data-state=running] .gear { animation: spin 2.4s linear infinite; }
+#root[data-state=running] .bolt { animation: zap 1.1s ease-in-out infinite; }
+@keyframes tmscroll { to { translate: 0 -64px; } }
+@keyframes zap { 0%, 100% { scale: 1; rotate: -6deg; } 12% { scale: 1.25; rotate: 6deg; } 24% { scale: .9; rotate: -3deg; } 36% { scale: 1.15; rotate: 3deg; } 50% { scale: 1; rotate: 0deg; } }
+
+/* ---- testing ---- */
+#root[data-state=testing] { --gx: 3px; --gy: -3px; --fx: 4px; --fy: -1px; --lid: -42px; }
+#root[data-state=testing] .p-testing, #root[data-state=testing] .goggles { display: block; }
+#root[data-state=testing] .brows { display: none; }
+#root[data-state=testing] .arm-l { --a: 159deg; --e: 1.49; } #root[data-state=testing] .arm-l .held, #root[data-state=testing] .h-flask { display: block; }
+#root[data-state=testing] .arm-l .hm { display: block; }
+#root[data-state=testing] .arm-r { --a: -162deg; --e: 1.1; }
+#root[data-state=testing] .arm-r .hm { display: none; } #root[data-state=testing] .arm-r .hp { display: block; }
+#root[data-state=testing] .arm-l { animation: flaskshake 1.1s ease-in-out infinite; }
+#root[data-state=testing] #char { animation: breathe 4s ease-in-out infinite, nod 1.1s ease-in-out infinite; }
+#root[data-state=testing] .fb { animation: bubbleup 1.2s ease-in infinite; } #root[data-state=testing] .fb2 { animation-delay: .4s; } #root[data-state=testing] .fb3 { animation-delay: .8s; }
+.ok, .bad { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 12; stroke-dashoffset: 12; }
+.ok { stroke: #2fb26b; } .bad { stroke: #ee4b3c; stroke-dasharray: 16; stroke-dashoffset: 16; }
+#root[data-state=testing] .tk1 .ok { animation: ck1 4s infinite; }
+#root[data-state=testing] .tk2 .ok { animation: ck2 4s infinite; }
+#root[data-state=testing] .tk3 .ok { animation: ck3 4s infinite; }
+#root[data-state=testing] .tk3 .bad { animation: bad3 4s infinite; }
+#root[data-state=testing] .tcard { animation: bob 2.4s ease-in-out infinite; }
+@keyframes flaskshake { 0%, 100% { rotate: 0deg; } 25% { rotate: 4deg; } 75% { rotate: -4deg; } }
+@keyframes bubbleup { 0% { translate: 0 10px; scale: .3; opacity: 0; } 25% { opacity: 1; } 100% { translate: 0 -20px; scale: 1.1; opacity: 0; } }
+@keyframes ck1 { 0%, 4% { stroke-dashoffset: 12; } 12%, 88% { stroke-dashoffset: 0; } 96%, 100% { stroke-dashoffset: 12; } }
+@keyframes ck2 { 0%, 22% { stroke-dashoffset: 12; } 30%, 88% { stroke-dashoffset: 0; } 96%, 100% { stroke-dashoffset: 12; } }
+@keyframes ck3 { 0%, 62% { stroke-dashoffset: 12; } 70%, 88% { stroke-dashoffset: 0; } 96%, 100% { stroke-dashoffset: 12; } }
+@keyframes bad3 { 0%, 38% { stroke-dashoffset: 16; } 42%, 46% { stroke-dashoffset: 0; } 48% { stroke-dashoffset: 16; } 50% { stroke-dashoffset: 0; } 56% { stroke-dashoffset: 0; } 60%, 100% { stroke-dashoffset: 16; } }
+
+/* ---- browsing ---- */
+#root[data-state=browsing] { --lid: -48px; --by: -4px; --gy: -3px; }
+#root[data-state=browsing] .p-browsing { display: block; }
+#root[data-state=browsing] .pupil { animation: dart 3.4s var(--soft) infinite; }
+#root[data-state=browsing] .arm-l { --a: 172deg; --e: 1.5; } #root[data-state=browsing] .arm-l .hm { display: none; } #root[data-state=browsing] .arm-l .hp { display: block; }
+#root[data-state=browsing] .arm-r { --a: 178deg; --e: 2.15; }
+#root[data-state=browsing] .globe { animation: bob 2.4s ease-in-out infinite; }
+#root[data-state=browsing] .bwin { animation: bob 3s ease-in-out -1s infinite; }
+#root[data-state=browsing] .cont { animation: contscroll 6s linear infinite; }
+#root[data-state=browsing] .od1 { animation: orbg 3.6s linear infinite; } #root[data-state=browsing] .od2 { animation: orbg 3.6s linear -1.8s infinite; }
+#root[data-state=browsing] .orbit-a { rotate: -18deg; transform-origin: 0 0; }
+#root[data-state=browsing] .cursor { animation: curs 3.2s var(--soft) infinite; }
+#root[data-state=browsing] .ripple { animation: ripple 3.2s ease-out infinite; }
+#root[data-state=browsing] .link { animation: linkflash 3.2s infinite; }
+@keyframes dart { 0%, 10% { translate: -3px -3px; } 40%, 62% { translate: 3px -4px; } 90%, 100% { translate: -3px -3px; } }
+@keyframes contscroll { to { translate: -60px 0; } }
+@keyframes curs { 0% { translate: 56px 50px; scale: 1; } 40% { translate: 24px 64px; scale: 1; } 46% { translate: 24px 64px; scale: .78; } 54% { translate: 24px 64px; scale: 1; } 100% { translate: 56px 50px; scale: 1; } }
+@keyframes ripple { 0%, 44% { scale: .2; opacity: 0; } 46% { opacity: 1; } 70%, 100% { scale: 2.6; opacity: 0; } }
+@keyframes linkflash { 0%, 44% { fill: #4b86e0; } 50%, 60% { fill: #ff7a59; } 70%, 100% { fill: #4b86e0; } }
+
+/* ---- planning ---- */
+#root[data-state=planning] { --gy: 5px; --lid: -38px; --bl: 6deg; --br: -6deg; }
+#root[data-state=planning] .p-planning { display: block; }
+#root[data-state=planning] .arm-l { --a: -43deg; --e: 1.69; }
+#root[data-state=planning] .arm-r { --a: 34deg; --e: .9; animation: pencil 1.4s ease-in-out infinite; }
+#root[data-state=planning] .arm-r .held, #root[data-state=planning] .h-pencil { display: block; }
+#root[data-state=planning] #char { animation: breathe 4s ease-in-out infinite, nod 1.4s ease-in-out infinite; }
+#root[data-state=planning] .row { transform-origin: 84px 0; animation: rowin 4.4s var(--spring) infinite both; }
+#root[data-state=planning] .r2 { animation-delay: .1s; } #root[data-state=planning] .r3 { animation-delay: .2s; }
+#root[data-state=planning] .ck { fill: none; stroke: #2fb26b; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 12; stroke-dashoffset: 12; }
+#root[data-state=planning] .r1 .ck { animation: pck1 4.4s infinite; } #root[data-state=planning] .r2 .ck { animation: pck2 4.4s infinite; } #root[data-state=planning] .r3 .ck { animation: pck3 4.4s infinite; }
+.ck { fill: none; stroke: #2fb26b; stroke-width: 2.6; stroke-dasharray: 12; stroke-dashoffset: 12; }
+@keyframes pencil { 0%, 100% { rotate: -6deg; } 50% { rotate: 8deg; } }
+@keyframes rowin { 0%, 4% { scale: 0 1; } 14% { scale: 1.06 1; } 20%, 90% { scale: 1 1; } 96%, 100% { scale: 0 1; } }
+@keyframes pck1 { 0%, 20% { stroke-dashoffset: 12; } 28%, 90% { stroke-dashoffset: 0; } 96%, 100% { stroke-dashoffset: 12; } }
+@keyframes pck2 { 0%, 42% { stroke-dashoffset: 12; } 50%, 90% { stroke-dashoffset: 0; } 96%, 100% { stroke-dashoffset: 12; } }
+@keyframes pck3 { 0%, 64% { stroke-dashoffset: 12; } 72%, 90% { stroke-dashoffset: 0; } 96%, 100% { stroke-dashoffset: 12; } }
+
+/* ---- delegating ---- */
+#root[data-state=delegating] { --gx: 0px; --gy: 1px; --lid: -42px; --by: -2px; }
+#root[data-state=delegating] .p-delegating { display: block; }
+#root[data-state=delegating] .pupil { animation: scanx 3.2s ease-in-out infinite; }
+#root[data-state=delegating] .arm-l { --a: 100deg; --e: 1.1; animation: sendL 1.6s var(--soft) infinite; }
+#root[data-state=delegating] .arm-l .hm { display: none; } #root[data-state=delegating] .arm-l .hp { display: block; }
+#root[data-state=delegating] .arm-r { --a: 85deg; --e: .85; }
+#root[data-state=delegating] .arm-r .held, #root[data-state=delegating] .h-radio { display: block; }
+#root[data-state=delegating] .sg { animation: sig 1.2s ease-out infinite; } #root[data-state=delegating] .sg2 { animation-delay: .25s; }
+.sg { fill: none; stroke: #ffd23f; stroke-width: 3; stroke-linecap: round; opacity: 0; }
+.mini { animation: minirun var(--t, 5s) linear var(--dl, 0s) infinite; }
+.mini-in { animation: minihop .34s ease-in-out infinite; }
+.mini-in .mf1 { animation: mfoot .34s ease-in-out infinite; } .mini-in .mf2 { animation: mfoot .34s ease-in-out .17s infinite; }
+.mflag { transform-origin: 0 100%; animation: flagwave .5s ease-in-out infinite alternate; }
+@keyframes sendL { 0%, 100% { rotate: 0deg; } 40% { rotate: -9deg; } 55% { rotate: 6deg; } }
+@keyframes sig { 0% { opacity: 0; translate: -3px 0; } 30% { opacity: 1; } 100% { opacity: 0; translate: 5px 0; } }
+@keyframes minirun { 0% { translate: 24px 0; scale: 1 1; } 47% { translate: 168px 0; scale: 1 1; } 50% { translate: 168px 0; scale: -1 1; } 97% { translate: 24px 0; scale: -1 1; } 100% { translate: 24px 0; scale: 1 1; } }
+@keyframes minihop { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
+@keyframes mfoot { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+@keyframes flagwave { from { rotate: -6deg; } to { rotate: 7deg; } }
+
+/* ---- toolcall ---- */
+#root[data-state=toolcall] { --gx: 3px; --gy: 1px; --lid: -40px; --bl: 8deg; --br: -8deg; }
+#root[data-state=toolcall] .p-toolcall { display: block; }
+#root[data-state=toolcall] .arm-l { --a: 148deg; --e: 1; }
+#root[data-state=toolcall] .arm-l .held, #root[data-state=toolcall] .h-wrench { display: block; }
+#root[data-state=toolcall] .wr { animation: wrench 1.2s ease-in-out infinite; }
+#root[data-state=toolcall] .arm-r { --a: -75deg; --e: .35; }
+#root[data-state=toolcall] .arm-r .held, #root[data-state=toolcall] .h-plug { display: block; }
+#root[data-state=toolcall] .plug-a { animation: plug 2.4s var(--soft) infinite; }
+#root[data-state=toolcall] .sp { animation: spark 2.4s ease-out infinite both; } #root[data-state=toolcall] .sp2 { animation-delay: .04s; } #root[data-state=toolcall] .sp3 { animation-delay: .08s; }
+#root[data-state=toolcall] #char { animation: breathe 4s ease-in-out infinite, jolt 2.4s infinite; }
+@keyframes wrench { 0%, 100% { rotate: 14deg; } 50% { rotate: 58deg; } }
+@keyframes plug { 0%, 6% { translate: -16px 0; } 18% { translate: -24px 0; } 30% { translate: 2px 0; } 36%, 72% { translate: 0 0; } 88%, 100% { translate: -16px 0; } }
+@keyframes spark { 0%, 28% { scale: 0; opacity: 0; } 32% { scale: 1.5; opacity: 1; rotate: 20deg; } 48%, 100% { scale: .2; opacity: 0; rotate: 90deg; } }
+@keyframes jolt { 0%, 28%, 44%, 100% { translate: 0 0; } 32% { translate: 2.5px 0; } 36% { translate: -1.5px 0; } 40% { translate: 1px 0; } }
+
+/* ---- attention ---- */
+#root[data-state=attention] { --lid: -50px; --by: -6px; --bl: -8deg; --br: 8deg; --gy: -1px; }
+#root[data-state=attention] .p-attention { display: block; }
+#root[data-state=attention] #char { animation: jump .85s infinite; }
+#root[data-state=attention] .eyes { animation: none; scale: 1.14; }
+#root[data-state=attention] .arm-l { --a: 152deg; --e: 1.5; animation: waveL .42s ease-in-out infinite; }
+#root[data-state=attention] .arm-r { --a: -152deg; --e: 1.5; animation: waveR .42s ease-in-out infinite; }
+#root[data-state=attention] .ground { animation: gjump .85s infinite; }
+#root[data-state=attention] .abub1 { transform-origin: 100px 60px; animation: bubpop .85s var(--spring) infinite; }
+#root[data-state=attention] .abub2 { transform-origin: 150px 70px; animation: bubpop .85s var(--spring) .2s infinite; }
+#root[data-state=attention] .emph path { animation: emph .85s ease-out infinite; }
+.emph path { fill: none; stroke: #ffd23f; stroke-width: 3.6; stroke-linecap: round; }
+@keyframes jump { 0% { scale: 1.08 .9; translate: 0 0; } 12% { scale: 1.08 .9; translate: 0 0; } 40% { scale: .95 1.08; translate: 0 -22px; } 62% { scale: 1 1; translate: 0 -6px; } 78% { scale: 1.1 .88; translate: 0 0; } 100% { scale: 1.08 .9; translate: 0 0; } }
+@keyframes gjump { 0%, 12%, 78%, 100% { scale: 1; } 40% { scale: .7; } }
+@keyframes waveL { 0%, 100% { rotate: -14deg; } 50% { rotate: 14deg; } }
+@keyframes waveR { 0%, 100% { rotate: 14deg; } 50% { rotate: -14deg; } }
+@keyframes bubpop { 0%, 12% { scale: .86; } 40% { scale: 1.12; } 70%, 100% { scale: 1; } }
+@keyframes emph { 0%, 12% { scale: .4; opacity: 0; } 30% { opacity: 1; } 70%, 100% { scale: 1.1; opacity: 0; } }
+
+/* ---- error ---- */
+#root[data-state=error] { --lid: -40px; --bl: 14deg; --br: -14deg; --by: 2px; --fy: 3px; }
+#root[data-state=error] .p-error, #root[data-state=error] .sweat, #root[data-state=error] .eyes-dizzy { display: block; }
+#root[data-state=error] .eyes { display: none; }
+#root[data-state=error] #char { animation: breathe 4s ease-in-out infinite, wobble 2.6s var(--soft) infinite; }
+#root[data-state=error] .spiral { animation: spin 1.2s linear infinite; }
+#root[data-state=error] .arm-l { --a: 18deg; --e: .75; } #root[data-state=error] .arm-r { --a: -18deg; --e: .75; }
+#root[data-state=error] .es { animation: orb 2.2s linear infinite; }
+#root[data-state=error] .es2 { animation-delay: -.74s; } #root[data-state=error] .es3 { animation-delay: -1.48s; }
+#root[data-state=error] .sm { animation: puff 2s ease-out infinite; } #root[data-state=error] .sm2 { animation-delay: -.7s; } #root[data-state=error] .sm3 { animation-delay: -1.3s; }
+#root[data-state=error] .sweat { animation: drip 1.6s ease-in infinite; }
+@keyframes wobble { 0% { rotate: -5deg; } 8% { rotate: 5deg; } 16% { rotate: -4deg; } 24% { rotate: 3deg; } 34%, 100% { rotate: -1.5deg; } 70% { rotate: 1.5deg; } }
+@keyframes puff { 0% { translate: 0 0; scale: .4; opacity: 1; } 100% { translate: 0 -34px; scale: 1.5; opacity: 0; } }
+@keyframes drip { 0%, 30% { translate: 0 -2px; scale: .8; } 70% { translate: 0 6px; scale: 1; } 100% { translate: 0 14px; scale: 1; } }
+@keyframes orb { 0% { translate: 46px 0; } 8.33% { translate: 39.8px 5.5px; } 16.67% { translate: 23px 9.5px; } 25% { translate: 0 11px; } 33.33% { translate: -23px 9.5px; } 41.67% { translate: -39.8px 5.5px; } 50% { translate: -46px 0; } 58.33% { translate: -39.8px -5.5px; } 66.67% { translate: -23px -9.5px; } 75% { translate: 0 -11px; } 83.33% { translate: 23px -9.5px; } 91.67% { translate: 39.8px -5.5px; } 100% { translate: 46px 0; } }
+@keyframes orbg { 0% { translate: 34px 0; } 8.33% { translate: 29.4px 4.5px; } 16.67% { translate: 17px 7.8px; } 25% { translate: 0 9px; } 33.33% { translate: -17px 7.8px; } 41.67% { translate: -29.4px 4.5px; } 50% { translate: -34px 0; } 58.33% { translate: -29.4px -4.5px; } 66.67% { translate: -17px -7.8px; } 75% { translate: 0 -9px; } 83.33% { translate: 17px -7.8px; } 91.67% { translate: 29.4px -4.5px; } 100% { translate: 34px 0; } }
+
+/* ---- review (the hero): lean in, both arms stab at the report ---- */
+#root[data-state=review] { --gx: 4px; --gy: -1px; --fx: 10px; --fy: -1px; --lid: -50px; --by: -4px; --bl: -6deg; --br: 6deg; }
+#root[data-state=review] .p-review, #root[data-state=review] .p-reviewfx { display: block; }
+#root[data-state=review] #char { transform: translateX(-34px) rotate(6deg) scale(.9); animation: breathe 4s ease-in-out infinite, revbob .72s ease-in-out infinite; }
+#root[data-state=review] .arm-l { --a: -104deg; --e: 1.1; translate: 46px 14px; animation: jabL .72s var(--spring) infinite; }
+#root[data-state=review] .arm-r { --a: -98deg; --e: 1.15; animation: jabR .72s var(--spring) .36s infinite; }
+#root[data-state=review] .arm .hm { display: none; } #root[data-state=review] .arm .hp { display: block; }
+#root[data-state=review] .ground { translate: -26px 0; }
+.rv-lp { translate: 0 18px; }
+#root[data-state=review] .bigck { animation: bigpulse .72s var(--spring) infinite; }
+#root[data-state=review] .rsp { animation: twinkle 1s ease-in-out infinite; } #root[data-state=review] .rsp2 { animation-delay: -.3s; } #root[data-state=review] .rsp3 { animation-delay: -.6s; } #root[data-state=review] .rsp4 { animation-delay: -.45s; }
+#root[data-state=review] .reflines path { animation: emph .72s ease-out infinite; }
+.reflines path { fill: none; stroke: #ffd23f; stroke-width: 3.4; stroke-linecap: round; }
+@keyframes revbob { 0%, 100% { translate: 0 0; } 25% { translate: 0 -3px; } 50% { translate: 1px 0; } }
+@keyframes jabL { 0%, 100% { translate: 46px 14px; } 18% { translate: 37px 14px; } 45% { translate: 60px 13px; } 70% { translate: 46px 14px; } }
+@keyframes jabR { 0%, 100% { translate: 0 0; } 18% { translate: -9px 0; } 45% { translate: 14px -1px; } 70% { translate: 0 0; } }
+@keyframes bigpulse { 0%, 100% { scale: 1; } 25% { scale: 1.14; } 50% { scale: 1; } }
+
+/* ---- paused: frozen, desaturated, never transparent ---- */
+#root[data-state=paused] { --lid: -30px; --gy: 2px; }
+#root[data-state=paused] .p-paused { display: block; }
+#root[data-state=paused] #pet { filter: grayscale(.85) brightness(.95) drop-shadow(0 1.5px 2px rgba(40, 18, 8, .22)); }
+#root[data-state=paused] *, #root[data-state=paused] *::before { animation: none !important; transition: none !important; }
+
+/* ---------- small sizes: keep it crisp ---------- */
+@media (prefers-reduced-motion: reduce) { #pet * { animation-duration: 3.6s !important; } .arm { animation: none; } }
+
+/* ================= click reactions (playful one-shots over any state) ================= */
+#root { --hopdir: 1; }
+#root.tl, #root.tr { --hopdir: -1; }
+#stage { transform-origin: 50% 100%; cursor: pointer; --hop: calc(max(-50px, var(--size) * -.3) * var(--hopdir)); }
+#stage:active { transform: scale(1.05, .94); transition: transform .08s ease-out; }
+#fx { position: absolute; inset: 0; pointer-events: none; z-index: 6; overflow: visible; }
+.fxp { position: absolute; left: var(--x); top: var(--y); font-size: max(10px, calc(var(--size) * .15)); line-height: 1; color: var(--c);
+  text-shadow: 0 1px 0 rgba(255,255,255,.65); font-family: system-ui, "Segoe UI Symbol", sans-serif; font-weight: 700;
+  animation: fxrise var(--d) cubic-bezier(.2,.7,.3,1) forwards; will-change: transform, opacity; }
+@keyframes fxrise { 0% { transform: translate(-50%, 0) scale(.3) rotate(0); opacity: 0; } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.15) rotate(calc(var(--r) * .3)); }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(var(--dy) * var(--hopdir))) scale(.8) rotate(var(--r)); opacity: 0; } }
+
+#stage.rx-jump   { animation: rx-jump 1.05s cubic-bezier(.3,.6,.4,1); }
+#stage.rx-spin   { animation: rx-spin 1.1s cubic-bezier(.4,.1,.3,1); }
+#stage.rx-flip   { animation: rx-flip 1.1s cubic-bezier(.4,.1,.3,1); }
+#stage.rx-boop   { animation: rx-boop .9s cubic-bezier(.3,.7,.4,1); }
+#stage.rx-giggle { animation: rx-giggle 1.1s ease-in-out; }
+#stage.rx-love   { animation: rx-love 1.4s ease-in-out; }
+#stage.rx-startle{ animation: rx-startle .9s cubic-bezier(.3,.7,.4,1); }
+#stage.rx-dizzy  { animation: rx-dizzy 2.2s ease-in-out; }
+#stage.rx-cheer  { animation: rx-jump .9s cubic-bezier(.3,.6,.4,1); }
+
+@keyframes rx-jump { 0% { transform: none; } 14% { transform: scale(1.14, .8); } 38%, 58% { transform: translateY(var(--hop)) scale(.92, 1.1); }
+  80% { transform: scale(1.16, .78); } 92% { transform: scale(.96, 1.05); } 100% { transform: none; } }
+@keyframes rx-spin { 0% { transform: none; } 15% { transform: scale(1.12, .84); } 50% { transform: translateY(var(--hop)) rotate(200deg) scale(.95); }
+  82% { transform: rotate(360deg) scale(1.1, .88); } 100% { transform: rotate(360deg); } }
+@keyframes rx-flip { 0% { transform: none; } 15% { transform: scale(1.12, .84); } 50% { transform: translateY(var(--hop)) rotate(-200deg) scale(.95); }
+  82% { transform: rotate(-360deg) scale(1.1, .88); } 100% { transform: rotate(-360deg); } }
+@keyframes rx-boop { 0% { transform: none; } 12% { transform: scale(1.22, .72); } 30% { transform: scale(.84, 1.2); } 50% { transform: scale(1.1, .92); }
+  70% { transform: scale(.97, 1.04); } 100% { transform: none; } }
+@keyframes rx-giggle { 0%, 100% { transform: none; } 10% { transform: translateX(-6px) rotate(-4deg); } 20% { transform: translateX(6px) rotate(4deg) translateY(-3%); }
+  30% { transform: translateX(-6px) rotate(-4deg); } 40% { transform: translateX(6px) rotate(4deg) translateY(-3%); } 50% { transform: translateX(-5px) rotate(-3deg); }
+  60% { transform: translateX(5px) rotate(3deg) translateY(-2%); } 75% { transform: translateX(-2px) rotate(-1deg); } }
+@keyframes rx-love { 0%, 100% { transform: none; } 25% { transform: scale(1.1); } 40% { transform: scale(1.02); } 60% { transform: scale(1.1); } 75% { transform: scale(1.02); } }
+@keyframes rx-startle { 0% { transform: none; } 10% { transform: translateY(var(--hop)) scale(.94, 1.12) rotate(-6deg); } 30% { transform: scale(1.1, .9) rotate(4deg); }
+  50% { transform: rotate(-3deg); } 70% { transform: rotate(2deg); } 100% { transform: none; } }
+@keyframes rx-dizzy { 0%, 100% { transform: none; } 10% { transform: rotate(-9deg) translateX(-4px); } 25% { transform: rotate(9deg) translateX(4px); } 40% { transform: rotate(-8deg) translateX(-4px); }
+  55% { transform: rotate(7deg) translateX(3px); } 70% { transform: rotate(-4deg); } 85% { transform: rotate(2deg); } }
+
+/* face overrides while a reaction plays */
+#root[class*="rx-"]:not(.rx-boop):not(.rx-startle):not(.rx-dizzy) .eyes,
+#root.rx-dizzy .eyes, #root[class*="rx-"] .eyes-sleep { display: none !important; }
+#root:is(.rx-jump, .rx-spin, .rx-flip, .rx-giggle, .rx-love, .rx-cheer) .eyes-happy { display: inline !important; }
+#root:is(.rx-dizzy) .eyes-dizzy { display: inline !important; }
+#root[class*="rx-"] .mth { display: none !important; }
+#root:is(.rx-jump, .rx-spin, .rx-flip, .rx-giggle, .rx-cheer) .m-grin { display: inline !important; }
+#root:is(.rx-love) .m-smile { display: inline !important; }
+#root:is(.rx-boop, .rx-startle) .m-o { display: inline !important; }
+#root:is(.rx-dizzy) .m-wavy { display: inline !important; }

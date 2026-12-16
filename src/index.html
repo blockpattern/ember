@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Claude Pet</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- #root: data-state (idle|thinking|reading|searching|coding|running|testing|browsing|planning|delegating|toolcall|attention|review|error|paused)
+       data-variant (idle only): bed|phone|coffee|stretch|stargaze -->
+  <div id="root" class="br" data-state="idle" data-variant="">
+    <div id="pill" class="pill"><i id="pill-dot"></i><span id="pill-text"></span></div>
+
+    <div id="stage">
+      <svg id="pet" viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <!-- body + limb shading (solid stops: the pet is never see-through) -->
+          <radialGradient id="gBody" cx=".36" cy=".26" r=".95">
+            <stop offset="0" stop-color="#f7b296"/><stop offset=".34" stop-color="#e98d69"/>
+            <stop offset=".7" stop-color="#d97757"/><stop offset="1" stop-color="#b95a3b"/>
+          </radialGradient>
+          <radialGradient id="gBodyU" gradientUnits="userSpaceOnUse" gradientTransform="translate(42 76) scale(116 94)" cx=".36" cy=".26" r=".95">
+            <stop offset="0" stop-color="#f7b296"/><stop offset=".34" stop-color="#e98d69"/>
+            <stop offset=".7" stop-color="#d97757"/><stop offset="1" stop-color="#b95a3b"/>
+          </radialGradient>
+          <linearGradient id="gLimb" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#e8855f"/><stop offset=".55" stop-color="#d06c4a"/><stop offset="1" stop-color="#b75636"/>
+          </linearGradient>
+          <radialGradient id="gHand" cx=".35" cy=".3" r=".85">
+            <stop offset="0" stop-color="#f4a283"/><stop offset=".6" stop-color="#da7653"/><stop offset="1" stop-color="#bb5b3a"/>
+          </radialGradient>
+          <linearGradient id="gEar" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#e5845f"/><stop offset="1" stop-color="#b2532f"/>
+          </linearGradient>
+          <radialGradient id="gEye" cx=".34" cy=".3" r=".85">
+            <stop offset="0" stop-color="#5d3b2c"/><stop offset=".6" stop-color="#2a1812"/><stop offset="1" stop-color="#150b08"/>
+          </radialGradient>
+          <radialGradient id="gBlush" cx=".5" cy=".5" r=".5">
+            <stop offset="0" stop-color="#ff8f86" stop-opacity=".95"/><stop offset="1" stop-color="#ff8f86" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="gHi" cx=".5" cy=".5" r=".5">
+            <stop offset="0" stop-color="#fff0e6" stop-opacity=".95"/><stop offset="1" stop-color="#ffd9c4" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="gShade" cx=".5" cy=".5" r=".5">
+            <stop offset="0" stop-color="#8f3a22" stop-opacity=".5"/><stop offset="1" stop-color="#8f3a22" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="gGlow" cx=".5" cy=".5" r=".5">
+            <stop offset="0" stop-color="#bcd9ff" stop-opacity=".7"/><stop offset="1" stop-color="#bcd9ff" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="gGround" cx=".5" cy=".5" r=".5">
+            <stop offset="0" stop-color="#1a0f0a" stop-opacity=".34"/><stop offset=".6" stop-color="#1a0f0a" stop-opacity=".16"/><stop offset="1" stop-color="#1a0f0a" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="gGlass" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#e4f4ff"/><stop offset="1" stop-color="#a9d3f3"/>
+          </linearGradient>
+          <radialGradient id="gGlobe" cx=".35" cy=".3" r=".9">
+            <stop offset="0" stop-color="#8fd0ff"/><stop offset=".6" stop-color="#3f8fd8"/><stop offset="1" stop-color="#2662a8"/>
+          </radialGradient>
+
+          <clipPath id="cBody"><path id="bodyShape" d="M100 76C136 76 158 99 158 130C158 156 140 170 100 170C60 170 42 156 42 130C42 99 64 76 100 76Z"/></clipPath>
+          <clipPath id="cEyeL"><ellipse cx="80" cy="124" rx="14" ry="16"/></clipPath>
+          <clipPath id="cEyeR"><ellipse cx="120" cy="124" rx="14" ry="16"/></clipPath>
+          <clipPath id="cLpScr"><rect x="60" y="152" width="80" height="30" rx="2.5"/></clipPath>
+          <clipPath id="cTmBody"><rect x="52" y="162" width="96" height="22"/></clipPath>
+          <clipPath id="cGlobe"><circle cx="150" cy="58" r="23"/></clipPath>
+          <clipPath id="cBrowser"><rect x="14" y="30" width="62" height="44" rx="5"/></clipPath>
+          <clipPath id="cPhone"><rect x="144" y="114" width="22" height="38" rx="3"/></clipPath>
+
+          <path id="star5" d="M0.0 -10.0 L2.5 -3.5 L9.5 -3.1 L4.1 1.3 L5.9 8.1 L0.0 4.3 L-5.9 8.1 L-4.1 1.3 L-9.5 -3.1 L-2.5 -3.5Z"/>
+          <path id="spark4" d="M0 -9 Q1.2 -1.2 9 0 Q1.2 1.2 0 9 Q-1.2 1.2 -9 0 Q-1.2 -1.2 0 -9Z"/>
+          <path id="earShape" d="M54 104C44 86 49 66 63 70C75 73 84 85 86 94Z"/>
+          <g id="cloudShape">
+            <circle cx="128" cy="36" r="11"/><circle cx="146" cy="25" r="15"/><circle cx="170" cy="29" r="13"/>
+            <circle cx="181" cy="38" r="9"/><rect x="126" y="30" width="55" height="17" rx="8.5"/>
+          </g>
+          <g id="fileIco">
+            <path d="M0 0H15L22 7V30H0Z" fill="#fff4e8" stroke="#cdb7a3" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M15 0V7H22" fill="#ecdac8" stroke="#cdb7a3" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M4 14H17M4 19H17M4 24H12" stroke="#d6a98f" stroke-width="2" stroke-linecap="round"/>
+          </g>
+          <g id="folderIco">
+            <path d="M0 4Q0 0 4 0H10L13 4H26Q30 4 30 8V26Q30 30 26 30H4Q0 30 0 26Z" fill="#f2b84a" stroke="#c88a1c" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M0 11H30V26Q30 30 26 30H4Q0 30 0 26Z" fill="#ffd36b" stroke="#c88a1c" stroke-width="1.6" stroke-linejoin="round"/>
+          </g>
+
+          <!-- arm parts: local origin = shoulder, arm points DOWN (+y); hand centre at y=26 -->
+          <path id="sleeve" d="M-5.4 3C-5.4 -2 5.4 -2 5.4 3C6 12 6 20 5.6 26H-5.6C-6 20 -6 12 -5.4 3Z" fill="url(#gLimb)"/>
+          <g id="mitt">
+            <circle cx="0" cy="26" r="9.6" fill="url(#gHand)" stroke="#a84e30" stroke-width="1.2"/>
+            <ellipse cx="-3.2" cy="22.4" rx="3.2" ry="2.2" fill="#ffc6ad" transform="rotate(-25 -3.2 22.4)"/>
+          </g>
+          <g id="pointer">
+            <rect x="-3.1" y="26" width="6.2" height="22" rx="3.1" fill="url(#gLimb)" stroke="#a84e30" stroke-width="1.2"/>
+            <circle cx="0" cy="26" r="9.6" fill="url(#gHand)" stroke="#a84e30" stroke-width="1.2"/>
+            <ellipse cx="8.6" cy="25" rx="3.6" ry="5.2" fill="url(#gHand)" stroke="#a84e30" stroke-width="1.2" transform="rotate(-20 8.6 25)"/>
+            <path d="M-6 30.5H6M-5 34.5H5" stroke="#a84e30" stroke-width="1" stroke-linecap="round" fill="none" transform="translate(0 -2)"/>
+            <ellipse cx="-3.2" cy="22.4" rx="3.2" ry="2.2" fill="#ffc6ad" transform="rotate(-25 -3.2 22.4)"/>
+            <ellipse cx="-.8" cy="42" rx="1.1" ry="2.4" fill="#ffc6ad"/>
+          </g>
+        </defs>
+
+        <ellipse class="ground" cx="100" cy="176" rx="58" ry="7.5" fill="url(#gGround)"/>
+
+        <!-- ================= BACK PROPS (behind the pet) ================= -->
+        <g id="back">
+          <g class="prop p-bed-back">
+            <g class="bed bed-a">
+              <rect x="22" y="92" width="13" height="82" rx="6.5" fill="#9a6440" stroke="#6f4429" stroke-width="1.6"/>
+              <rect x="27" y="104" width="52" height="30" rx="15" fill="#fff4e8" stroke="#dfcdbb" stroke-width="1.8"/>
+              <path d="M36 114Q52 109 70 114" stroke="#eadac9" stroke-width="2" fill="none" stroke-linecap="round"/>
+              <rect x="28" y="150" width="144" height="22" rx="9" fill="#f1ece4" stroke="#cfc3b4" stroke-width="1.8"/>
+            </g>
+          </g>
+          <g class="prop p-star-back">
+            <g class="sky">
+              <path d="M170 16a15 15 0 1 0 8 25a12 12 0 1 1 -8 -25z" fill="#ffe29a" stroke="#e5b84c" stroke-width="1.4"/>
+              <use class="tw tw1" href="#spark4" x="30" y="40" fill="#fff3b8"/>
+              <use class="tw tw2" href="#spark4" x="62" y="20" fill="#ffffff"/>
+              <use class="tw tw3" href="#spark4" x="132" y="26" fill="#fff3b8"/>
+              <use class="tw tw4" href="#spark4" x="22" y="86" fill="#ffffff"/>
+              <use class="tw tw5" href="#spark4" x="182" y="78" fill="#fff3b8"/>
+              <use class="tw tw6" href="#spark4" x="104" y="14" fill="#ffffff"/>
+              <g class="shoot"><path d="M0 0L-26 -9" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/><circle r="2.6" fill="#fff"/></g>
+            </g>
+          </g>
+          <!-- review: laptop with a finished report -->
+          <g class="prop p-review">
+            <g class="rv-lp">
+              <path d="M114 164H198L200 172Q200 176 196 176H116Q112 176 112 172Z" fill="#aab4c2" stroke="#6b7686" stroke-width="1.8" stroke-linejoin="round"/>
+              <rect x="120" y="100" width="76" height="64" rx="6" fill="#39424f" stroke="#1d242e" stroke-width="2"/>
+              <rect x="125" y="105" width="66" height="54" rx="2.5" fill="#1d2a3a"/>
+              <rect x="136" y="108" width="44" height="49" rx="3" fill="#fffaf2"/>
+              <rect x="136" y="108" width="44" height="9" rx="3" fill="#59d38c"/><rect x="136" y="113" width="44" height="4" fill="#59d38c"/>
+              <rect x="141" y="110.4" width="16" height="3.4" rx="1.7" fill="#d9ffe8"/>
+              <g class="bigck">
+                <circle cx="158" cy="134" r="12.5" fill="#37c477" stroke="#1f9a58" stroke-width="2"/>
+                <path d="M151.5 134.5l4.8 5l8.4 -10" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+              <rect x="141" y="149" width="34" height="3" rx="1.5" fill="#cdb7a3"/>
+              <rect x="146" y="153.4" width="24" height="3" rx="1.5" fill="#dcc9b6"/>
+            </g>
+          </g>
+        </g>
+
+        <!-- ================= THE CHARACTER ================= -->
+        <g id="char">
+          <g class="feet">
+            <ellipse class="foot foot-l" cx="76" cy="167" rx="15" ry="8.5" fill="url(#gHand)" stroke="#a84e30" stroke-width="1.4"/>
+            <ellipse class="foot foot-r" cx="124" cy="167" rx="15" ry="8.5" fill="url(#gHand)" stroke="#a84e30" stroke-width="1.4"/>
+          </g>
+
+          <g class="ear ear-l"><use href="#earShape" fill="url(#gEar)" stroke="#a84e30" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M59 96C54 85 56 76 63 78C70 80 76 87 77 92Z" fill="#f4a891"/></g>
+          <g class="ear ear-r"><g transform="translate(200 0) scale(-1 1)"><use href="#earShape" fill="url(#gEar)" stroke="#a84e30" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M59 96C54 85 56 76 63 78C70 80 76 87 77 92Z" fill="#f4a891"/></g></g>
+          <path class="tuft" d="M97 82C90 68 98 54 113 57C104 62 105 71 109 82Z" fill="url(#gEar)" stroke="#a84e30" stroke-width="1.4" stroke-linejoin="round"/>
+
+          <g class="torso">
+            <use href="#bodyShape" fill="url(#gBody)"/>
+            <g clip-path="url(#cBody)">
+              <ellipse cx="100" cy="176" rx="74" ry="26" fill="url(#gShade)"/>
+              <ellipse class="hi" cx="73" cy="98" rx="20" ry="10" fill="url(#gHi)" transform="rotate(-32 73 98)"/>
+              <circle cx="57" cy="115" r="3.2" fill="#ffe3d3"/>
+              <path d="M47 121C47 101 62 86 84 80" stroke="#ffc4a8" stroke-width="3" fill="none" stroke-linecap="round"/>
+              <path d="M152 138C148 156 134 165 112 167" stroke="#f29b78" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+              <ellipse class="glow" cx="112" cy="126" rx="48" ry="36" fill="url(#gGlow)"/>
+            </g>
+            <use href="#bodyShape" fill="none" stroke="#b5522f" stroke-width="2.2" stroke-linejoin="round"/>
+          </g>
+
+          <g class="face">
+            <ellipse cx="62" cy="143" rx="10.5" ry="6.5" fill="url(#gBlush)"/>
+            <ellipse cx="138" cy="143" rx="10.5" ry="6.5" fill="url(#gBlush)"/>
+
+            <g class="eyes">
+              <g class="eye eye-l">
+                <g class="pupil">
+                  <ellipse cx="80" cy="124" rx="9.6" ry="12" fill="url(#gEye)"/>
+                  <ellipse cx="76.6" cy="119.2" rx="3.8" ry="4.4" fill="#fff"/>
+                  <circle cx="84.2" cy="129.6" r="1.9" fill="#fff"/>
+                </g>
+                <g clip-path="url(#cEyeL)"><g class="lid"><path d="M58 96H102V138Q80 146 58 138Z" fill="url(#gBodyU)" stroke="#b5522f" stroke-width="1.6"/></g></g>
+              </g>
+              <g class="eye eye-r">
+                <g class="pupil">
+                  <ellipse cx="120" cy="124" rx="9.6" ry="12" fill="url(#gEye)"/>
+                  <ellipse cx="116.6" cy="119.2" rx="3.8" ry="4.4" fill="#fff"/>
+                  <circle cx="124.2" cy="129.6" r="1.9" fill="#fff"/>
+                </g>
+                <g clip-path="url(#cEyeR)"><g class="lid"><path d="M98 96H142V138Q120 146 98 138Z" fill="url(#gBodyU)" stroke="#b5522f" stroke-width="1.6"/></g></g>
+              </g>
+            </g>
+            <g class="eyes-happy">
+              <path d="M70 127Q80 114 90 127M110 127Q120 114 130 127"/>
+            </g>
+            <g class="eyes-sleep">
+              <path d="M70 124Q80 133 90 124M110 124Q120 133 130 124"/>
+            </g>
+            <g class="eyes-dizzy">
+              <path class="spiral spiral-l" transform="translate(80 124)" d="M1.0 0.0 L1.2 0.5 L1.1 1.0 L0.7 1.5 L0.1 1.9 L-0.7 2.1 L-1.5 1.9 L-2.3 1.3 L-2.9 0.4 L-3.0 -0.8 L-2.7 -2.0 L-1.9 -3.1 L-0.7 -3.8 L0.8 -4.0 L2.3 -3.7 L3.7 -2.7 L4.6 -1.2 L5.0 0.6 L4.6 2.5 L3.5 4.2 L1.8 5.5 L-0.4 6.0 L-2.7 5.6 L-4.7 4.4 L-6.2 2.5 L-6.9 0.0 L-6.7 -2.6 L-5.4 -5.1 L-3.3 -6.9 L-0.5 -7.9 L2.5 -7.7 L5.3 -6.4 L7.5 -4.1 L8.8 -1.1 L8.8 2.3 L7.5 5.5 L5.1 8.1 L1.8 9.6 L-1.9 9.8 L-5.5 8.7 L-8.5 6.2"/>
+              <path class="spiral spiral-r" transform="translate(120 124)" d="M1.0 0.0 L1.2 0.5 L1.1 1.0 L0.7 1.5 L0.1 1.9 L-0.7 2.1 L-1.5 1.9 L-2.3 1.3 L-2.9 0.4 L-3.0 -0.8 L-2.7 -2.0 L-1.9 -3.1 L-0.7 -3.8 L0.8 -4.0 L2.3 -3.7 L3.7 -2.7 L4.6 -1.2 L5.0 0.6 L4.6 2.5 L3.5 4.2 L1.8 5.5 L-0.4 6.0 L-2.7 5.6 L-4.7 4.4 L-6.2 2.5 L-6.9 0.0 L-6.7 -2.6 L-5.4 -5.1 L-3.3 -6.9 L-0.5 -7.9 L2.5 -7.7 L5.3 -6.4 L7.5 -4.1 L8.8 -1.1 L8.8 2.3 L7.5 5.5 L5.1 8.1 L1.8 9.6 L-1.9 9.8 L-5.5 8.7 L-8.5 6.2"/>
+            </g>
+
+            <g class="brows">
+              <path class="brow brow-l" d="M68 107Q79 100 91 105"/>
+              <path class="brow brow-r" d="M109 105Q121 100 132 107"/>
+            </g>
+
+            <g class="mouths">
+              <path class="mth m-smile" d="M90 141Q100 152 110 141"/>
+              <path class="mth m-smirk" d="M92 145Q102 150 112 140"/>
+              <path class="mth m-flat" d="M92 146H108"/>
+              <path class="mth m-frown" d="M91 150Q100 142 109 150"/>
+              <path class="mth m-wavy" d="M87 147q3.2 -5 6.5 0t6.5 0t6.5 0t6.5 0"/>
+              <g class="mth m-o"><ellipse cx="100" cy="147" rx="5" ry="6.4" fill="#3a2218" stroke="none"/><ellipse cx="100" cy="150" rx="3" ry="2.2" fill="#ff8e86" stroke="none"/></g>
+              <g class="mth m-grin" stroke="none">
+                <path d="M84 138Q100 136 116 138Q115 160 100 160Q85 160 84 138Z" fill="#3a2218"/>
+                <ellipse cx="100" cy="155" rx="8" ry="4" fill="#ff8e86"/>
+                <path d="M87 139Q100 137.5 113 139V143Q100 145.5 87 143Z" fill="#fff"/>
+              </g>
+              <g class="mth m-yawn" stroke="none">
+                <ellipse cx="100" cy="149" rx="9.5" ry="12" fill="#3a2218"/>
+                <ellipse cx="100" cy="157" rx="6.5" ry="4.2" fill="#ff8e86"/>
+              </g>
+            </g>
+
+            <g class="goggles">
+              <path d="M44 104Q100 84 156 104" stroke="#3b4a63" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+              <circle cx="80" cy="98" r="10.5" fill="url(#gGlass)" stroke="#3b4a63" stroke-width="4"/>
+              <circle cx="120" cy="98" r="10.5" fill="url(#gGlass)" stroke="#3b4a63" stroke-width="4"/>
+              <path d="M90.5 98H109.5" stroke="#3b4a63" stroke-width="4.5"/>
+              <path d="M74 94Q77 90 82 91" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+              <path d="M114 94Q117 90 122 91" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+            </g>
+            <path class="sweat" d="M141 98C137 106 135 110 138 114C141 118 147 116 147 111C147 106 144 103 141 98Z" fill="#a9dcff" stroke="#5aa2d6" stroke-width="1.6" stroke-linejoin="round"/>
+          </g>
+
+          <!-- arms: pivot at the shoulder; CSS vars --a (angle) --e (extension) pose them -->
+          <g class="arm arm-l"><g transform="translate(48 148)">
+            <use class="sl" href="#sleeve"/>
+            <g class="hand"><g class="held">
+              <g class="h-flask">
+                <path d="M-5 -8V-18H5V-8L13 6Q15 13 8 13H-8Q-15 13 -13 6Z" fill="#dff3ff" stroke="#3b4a63" stroke-width="2" stroke-linejoin="round" transform="translate(0 20)"/>
+                <path d="M-11 2L11 2L13.5 7Q15 12.6 8 12.6H-8Q-14.6 12.6 -13.5 7Z" fill="#59d38c" transform="translate(0 20)"/>
+                <path d="M-6 -18H6" stroke="#3b4a63" stroke-width="3" stroke-linecap="round" transform="translate(0 20)"/>
+                <circle class="fb fb1" cx="-3" cy="27" r="2.2" fill="#c9ffe0"/><circle class="fb fb2" cx="3" cy="27" r="1.7" fill="#c9ffe0"/><circle class="fb fb3" cx="0" cy="27" r="2.6" fill="#c9ffe0"/>
+              </g>
+              <g class="h-wrench"><g class="wr" transform="translate(0 26) rotate(35)">
+                <rect x="-3.6" y="-4" width="7.2" height="32" rx="3.6" fill="#c7d0dc" stroke="#5b6778" stroke-width="1.6"/>
+                <path d="M-10 -22H-5V-14H5V-22H10V-12Q10 -4 0 -4Q-10 -4 -10 -12Z" fill="#dbe2ec" stroke="#5b6778" stroke-width="1.6" stroke-linejoin="round"/>
+              </g></g>
+              <g class="h-point-arm"></g>
+            </g>
+            <g class="hm"><use href="#mitt"/></g><g class="hp"><use href="#pointer"/></g></g>
+          </g></g>
+
+          <g class="arm arm-r"><g transform="translate(152 148)">
+            <use class="sl" href="#sleeve"/>
+            <g class="hand"><g class="held">
+              <g class="h-pencil"><g class="pc" transform="translate(0 26) rotate(48)">
+                <path d="M0 22L-3.8 12H3.8Z" fill="#f1d5a8" stroke="#a97f4a" stroke-width="1.2" stroke-linejoin="round"/>
+                <path d="M0 22L-1.5 18.2H1.5Z" fill="#2b2118"/>
+                <rect x="-3.8" y="-14" width="7.6" height="26" fill="#ffc83a" stroke="#c28f10" stroke-width="1.2"/>
+                <rect x="-3.8" y="-19" width="7.6" height="5" fill="#b9c2cf" stroke="#78818f" stroke-width="1"/>
+                <rect x="-3.8" y="-25" width="7.6" height="6" rx="2.5" fill="#ff8da1" stroke="#c9566b" stroke-width="1"/>
+                <path d="M0 -13V11" stroke="#e0a312" stroke-width="1.2"/>
+              </g></g>
+              <g class="h-radio"><g transform="translate(0 26)">
+                <path d="M3 -12L8 -34" stroke="#2b2118" stroke-width="2.4" stroke-linecap="round"/>
+                <circle cx="8.4" cy="-35" r="2.6" fill="#ff5d5d"/>
+                <rect x="-8" y="-14" width="16" height="30" rx="4.5" fill="#39465a" stroke="#1c2432" stroke-width="1.6"/>
+                <rect x="-5" y="-10" width="10" height="8" rx="1.6" fill="#8ff0c0"/>
+                <path d="M-4.5 4H4.5M-4.5 8.5H4.5" stroke="#8d9bb0" stroke-width="1.8" stroke-linecap="round"/>
+              </g></g>
+              <g class="h-plug"><g class="plug-a">
+                <path class="cable" d="M0 26C-14 34 -30 36 -42 28" stroke="#2b2118" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+                <g transform="translate(0 26)">
+                  <rect x="-3" y="-7" width="16" height="14" rx="3.5" fill="#39465a" stroke="#1c2432" stroke-width="1.6"/>
+                  <rect x="12" y="-5.2" width="9" height="2.8" rx="1" fill="#d8dee8"/><rect x="12" y="2.4" width="9" height="2.8" rx="1" fill="#d8dee8"/>
+                </g>
+              </g></g>
+            </g>
+            <g class="hm"><use href="#mitt"/></g><g class="hp"><use href="#pointer"/></g></g>
+          </g></g>
+        </g>
+
+        <!-- ================= FRONT PROPS (in front of the pet) ================= -->
+        <g id="front">
+          <!-- idle: bed blanket + footboard -->
+          <g class="prop p-bed-front">
+            <g class="bed bed-b">
+              <path d="M26 156Q38 149 52 155T80 154T108 155T136 154T166 156V176Q166 180 160 180H32Q26 180 26 176Z" fill="#6aa6d9" stroke="#3f78ab" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M26 166H166M26 173H166" stroke="#8cc0ec" stroke-width="3"/>
+              <rect x="162" y="132" width="13" height="48" rx="6.5" fill="#9a6440" stroke="#6f4429" stroke-width="1.6"/>
+            </g>
+          </g>
+
+          <!-- idle: phone -->
+          <g class="prop p-phone"><g class="phone-g">
+            <rect x="140" y="110" width="26" height="46" rx="5.5" fill="#1d2431" stroke="#0d121b" stroke-width="1.6"/>
+            <rect x="144" y="114" width="22" height="38" rx="3" fill="#eef4ff"/>
+            <g clip-path="url(#cPhone)"><g class="feed">
+              <rect x="146" y="116" width="18" height="9" rx="2" fill="#ff9d8a"/><rect x="146" y="127" width="18" height="3" rx="1.5" fill="#b8c3d6"/>
+              <rect x="146" y="132" width="12" height="3" rx="1.5" fill="#b8c3d6"/><rect x="146" y="138" width="18" height="9" rx="2" fill="#7fb2ff"/>
+              <rect x="146" y="149" width="18" height="3" rx="1.5" fill="#b8c3d6"/><rect x="146" y="154" width="18" height="9" rx="2" fill="#ffd36b"/>
+              <rect x="146" y="165" width="18" height="3" rx="1.5" fill="#b8c3d6"/><rect x="146" y="170" width="12" height="3" rx="1.5" fill="#b8c3d6"/>
+              <rect x="146" y="176" width="18" height="9" rx="2" fill="#ff9d8a"/><rect x="146" y="187" width="18" height="3" rx="1.5" fill="#b8c3d6"/>
+              <rect x="146" y="192" width="18" height="9" rx="2" fill="#7fb2ff"/><rect x="146" y="203" width="18" height="3" rx="1.5" fill="#b8c3d6"/>
+            </g></g>
+            <g class="thumb"><circle cx="148" cy="148" r="6.4" fill="url(#gHand)" stroke="#a84e30" stroke-width="1.2"/></g>
+            <circle cx="146" cy="156" r="9" fill="url(#gHand)" stroke="#a84e30" stroke-width="1.2"/>
+          </g></g>
+
+          <!-- idle: coffee -->
+          <g class="prop p-coffee"><g class="mug-g">
+            <path class="steam st1" d="M93 150q-5 -6 0 -11t0 -10"/>
+            <path class="steam st2" d="M101 150q-5 -6 0 -11t0 -10"/>
+            <path class="steam st3" d="M109 150q-5 -6 0 -11t0 -10"/>
+            <path d="M113 163q11 0 11 9t-11 9" stroke="#e9dccd" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+            <path d="M113 163q11 0 11 9t-11 9" stroke="#bfae9b" stroke-width="1.4" fill="none" stroke-linecap="round" transform="translate(0 0)"/>
+            <path d="M85 158H115V176Q115 184 107 184H93Q85 184 85 176Z" fill="#fff4e8" stroke="#bfae9b" stroke-width="1.8" stroke-linejoin="round"/>
+            <ellipse cx="100" cy="158" rx="15" ry="4" fill="#7a4a2e" stroke="#bfae9b" stroke-width="1.8"/>
+            <ellipse cx="96" cy="157.4" rx="5" ry="1.2" fill="#a0694a"/>
+            <use href="#spark4" x="100" y="171" fill="#d97757" transform="translate(0 0) scale(1)" style="transform-box:fill-box;transform-origin:center;scale:.9"/>
+            <circle cx="86" cy="171" r="9" fill="url(#gHand)" stroke="#a84e30" stroke-width="1.2"/>
+            <circle cx="114" cy="171" r="9" fill="url(#gHand)" stroke="#a84e30" stroke-width="1.2"/>
+          </g></g>
+
+          <!-- coding: laptop, screen toward viewer -->
+          <g class="prop p-coding">
+            <g class="lp">
+              <path d="M48 183H152L158 194Q159 198 154 198H46Q41 198 42 194Z" fill="#aab4c2" stroke="#6b7686" stroke-width="1.8" stroke-linejoin="round"/>
+              <path d="M88 190H112" stroke="#6b7686" stroke-width="2" stroke-linecap="round"/>
+              <rect x="55" y="146" width="90" height="39" rx="6" fill="#39424f" stroke="#1d242e" stroke-width="2"/>
+              <rect x="60" y="152" width="80" height="30" rx="2.5" fill="#101a24"/>
+              <g clip-path="url(#cLpScr)"><g class="lp-lines">
+                <rect x="64" y="155" width="12" height="3.4" rx="1.7" fill="#c4a1ff"/><rect x="79" y="155" width="26" height="3.4" rx="1.7" fill="#7fd1b9"/>
+                <rect x="70" y="162" width="34" height="3.4" rx="1.7" fill="#ffd166"/><rect x="108" y="162" width="14" height="3.4" rx="1.7" fill="#7aa2ff"/>
+                <rect x="70" y="169" width="18" height="3.4" rx="1.7" fill="#ff8fb1"/><rect x="92" y="169" width="30" height="3.4" rx="1.7" fill="#7fd1b9"/>
+                <rect x="64" y="176" width="22" height="3.4" rx="1.7" fill="#7aa2ff"/><rect x="90" y="176" width="10" height="3.4" rx="1.7" fill="#c4a1ff"/>
+                <rect x="64" y="183" width="12" height="3.4" rx="1.7" fill="#c4a1ff"/><rect x="79" y="183" width="26" height="3.4" rx="1.7" fill="#7fd1b9"/>
+                <rect x="70" y="190" width="34" height="3.4" rx="1.7" fill="#ffd166"/><rect x="108" y="190" width="14" height="3.4" rx="1.7" fill="#7aa2ff"/>
+                <rect x="70" y="197" width="18" height="3.4" rx="1.7" fill="#ff8fb1"/><rect x="92" y="197" width="30" height="3.4" rx="1.7" fill="#7fd1b9"/>
+                <rect x="64" y="204" width="22" height="3.4" rx="1.7" fill="#7aa2ff"/><rect x="90" y="204" width="10" height="3.4" rx="1.7" fill="#c4a1ff"/>
+              </g></g>
+              <rect class="caret" x="106" y="176" width="4" height="4.4" fill="#fff"/>
+            </g>
+            <g class="ph ph-a"><rect x="60" y="178" width="11" height="14" rx="5.5" fill="url(#gLimb)"/><circle cx="65.5" cy="190" r="8.6" fill="url(#gHand)" stroke="#a84e30" stroke-width="1.2"/></g>
+            <g class="ph ph-b"><rect x="129" y="178" width="11" height="14" rx="5.5" fill="url(#gLimb)"/><circle cx="134.5" cy="190" r="8.6" fill="url(#gHand)" stroke="#a84e30" stroke-width="1.2"/></g>
+          </g>
+
+          <!-- running: terminal -->
+          <g class="prop p-running">
+            <g class="tm">
+              <rect x="46" y="146" width="108" height="50" rx="7" fill="#161a21" stroke="#0b0e13" stroke-width="2"/>
+              <path d="M46 153Q46 146 53 146H147Q154 146 154 153V157H46Z" fill="#303744"/>
+              <circle cx="55" cy="151.5" r="2.4" fill="#ff5f57"/><circle cx="62" cy="151.5" r="2.4" fill="#febc2e"/><circle cx="69" cy="151.5" r="2.4" fill="#28c840"/>
+              <g clip-path="url(#cTmBody)"><g class="tm-lines" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-weight="700" font-size="8">
+                <text x="53" y="166" fill="#7ee787">$ npm test</text><text x="53" y="174" fill="#8b98ab">✓ build ok</text>
+                <text x="53" y="182" fill="#ffd166">&gt; run dev</text><text x="53" y="190" fill="#8b98ab">… 128 files</text>
+                <text x="53" y="198" fill="#7ee787">$ ls -la</text><text x="53" y="206" fill="#8b98ab">✓ done</text>
+                <text x="53" y="214" fill="#ffd166">&gt; build</text><text x="53" y="222" fill="#8b98ab">… ok</text>
+                <text x="53" y="230" fill="#7ee787">$ npm test</text><text x="53" y="238" fill="#8b98ab">✓ build ok</text>
+                <text x="53" y="246" fill="#ffd166">&gt; run dev</text><text x="53" y="254" fill="#8b98ab">… 128 files</text>
+              </g></g>
+              <rect x="50" y="183" width="100" height="11" fill="#161a21"/>
+              <text x="53" y="191.6" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-weight="800" font-size="9" fill="#7ee787">$</text>
+              <rect class="caret" x="63" y="184.5" width="5.4" height="8" fill="#e8eef7"/>
+            </g>
+            <g class="gear-g"><g class="gear">
+              <circle r="9" cx="0" cy="0" fill="#8f9bb0" stroke="#4d586b" stroke-width="1.6"/>
+              <circle r="11.4" cx="0" cy="0" fill="none" stroke="#8f9bb0" stroke-width="4.2" stroke-dasharray="4.5 4.5"/>
+              <circle r="3.6" fill="#161a21"/>
+            </g></g>
+            <path class="bolt" d="M38 126l-9 15h7l-4 14l13-18h-8l5-11Z" fill="#ffd34d" stroke="#d99a09" stroke-width="1.4" stroke-linejoin="round"/>
+            <g class="ph ph-a"><rect x="40" y="176" width="11" height="14" rx="5.5" fill="url(#gLimb)"/><circle cx="45.5" cy="188" r="8.6" fill="url(#gHand)" stroke="#a84e30" stroke-width="1.2"/></g>
+            <g class="ph ph-b"><rect x="149" y="176" width="11" height="14" rx="5.5" fill="url(#gLimb)"/><circle cx="154.5" cy="188" r="8.6" fill="url(#gHand)" stroke="#a84e30" stroke-width="1.2"/></g>
+          </g>
+
+          <!-- reading: open book -->
+          <g class="prop p-reading">
+            <g class="bk">
+              <path d="M52 158Q76 150 100 159Q124 150 148 158L152 186Q124 178 100 188Q76 178 48 186Z" fill="#9a4f37" stroke="#6b3322" stroke-width="1.6" stroke-linejoin="round"/>
+              <path d="M57 156Q78 150 100 158V184Q78 176 57 182Z" fill="#fff4e8" stroke="#d3c0ae" stroke-width="1.4" stroke-linejoin="round"/>
+              <path d="M143 156Q122 150 100 158V184Q122 176 143 182Z" fill="#fff4e8" stroke="#d3c0ae" stroke-width="1.4" stroke-linejoin="round"/>
+              <path d="M64 163Q78 159 92 164M64 169Q78 165 92 170M64 175Q78 171 92 176M108 164Q122 159 136 163M108 170Q122 165 136 169M108 176Q122 171 136 175" stroke="#cdb7a3" stroke-width="2" fill="none" stroke-linecap="round"/>
+              <path class="flip" d="M100 158Q122 150 143 156V182Q122 176 100 184Z" fill="#fffaf2" stroke="#d3c0ae" stroke-width="1.4" stroke-linejoin="round"/>
+              <path class="flip-l" d="M101 164Q115 160 127 163M101 170Q115 166 127 169M101 176Q115 172 127 175" stroke="#cdb7a3" stroke-width="2" fill="none" stroke-linecap="round"/>
+              <path d="M100 158V185" stroke="#c4ae9a" stroke-width="1.6"/>
+              <circle cx="58" cy="172" r="8.6" fill="url(#gHand)" stroke="#a84e30" stroke-width="1.2"/>
+              <circle cx="142" cy="172" r="8.6" fill="url(#gHand)" stroke="#a84e30" stroke-width="1.2"/>
+            </g>
+          </g>
+
+          <!-- searching: file pile + magnifier -->
+          <g class="prop p-searching">
+            <g class="pile">
+              <use href="#folderIco" x="22" y="164" class="fi fi1"/>
+              <use href="#fileIco" x="54" y="160" class="fi fi2"/>
+              <use href="#folderIco" x="82" y="167" class="fi fi3"/>
+              <use href="#fileIco" x="116" y="161" class="fi fi4"/>
+              <use href="#fileIco" x="146" y="165" class="fi fi5"/>
+            </g>
+            <g transform="translate(110 172)"><g class="mag">
+              <circle r="17" fill="url(#gGlass)" stroke="#2b2118" stroke-width="4"/>
+              <path d="M-9 -8Q-5 -13 2 -13" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
+              <path d="M12.5 12.5L24 24" stroke="#2b2118" stroke-width="7" stroke-linecap="round"/>
+              <path d="M12.5 12.5L24 24" stroke="#8a5a3c" stroke-width="3.4" stroke-linecap="round"/>
+            </g></g>
+          </g>
+
+          <!-- planning: clipboard -->
+          <g class="prop p-planning">
+            <g class="cb">
+              <rect x="74" y="150" width="62" height="50" rx="5" fill="#c89b6d" stroke="#8d6a45" stroke-width="1.8"/>
+              <rect x="79" y="157" width="52" height="40" rx="2" fill="#fff4e8"/>
+              <rect x="92" y="145" width="26" height="9" rx="3.5" fill="#aeb7c4" stroke="#6b7686" stroke-width="1.6"/>
+              <g class="row r1"><rect x="84" y="163" width="8" height="8" rx="2" fill="#fff" stroke="#8b7a6a" stroke-width="1.6"/><path class="ck" d="M85.2 167.2l2.4 2.6l4.6 -6.2" /><rect x="96" y="165" width="28" height="3.6" rx="1.8" fill="#cdb7a3"/></g>
+              <g class="row r2"><rect x="84" y="174" width="8" height="8" rx="2" fill="#fff" stroke="#8b7a6a" stroke-width="1.6"/><path class="ck" d="M85.2 178.2l2.4 2.6l4.6 -6.2" /><rect x="96" y="176" width="22" height="3.6" rx="1.8" fill="#cdb7a3"/></g>
+              <g class="row r3"><rect x="84" y="185" width="8" height="8" rx="2" fill="#fff" stroke="#8b7a6a" stroke-width="1.6"/><path class="ck" d="M85.2 189.2l2.4 2.6l4.6 -6.2" /><rect x="96" y="187" width="26" height="3.6" rx="1.8" fill="#cdb7a3"/></g>
+            </g>
+            <circle cx="76" cy="182" r="8.6" fill="url(#gHand)" stroke="#a84e30" stroke-width="1.2"/>
+          </g>
+
+          <!-- testing: card with ticking checks -->
+          <g class="prop p-testing">
+            <g class="tcard">
+              <rect x="132" y="24" width="58" height="62" rx="7" fill="#fff4e8" stroke="#cdb7a3" stroke-width="2"/>
+              <rect x="132" y="24" width="58" height="12" rx="7" fill="#59d38c"/><rect x="132" y="30" width="58" height="6" fill="#59d38c"/>
+              <g class="tk tk1"><circle cx="144" cy="48" r="5.6" fill="#fff" stroke="#cdb7a3" stroke-width="1.5"/><path class="ok" d="M141 48l2.4 2.6l4.4 -5.4"/><rect x="154" y="46" width="26" height="4" rx="2" fill="#d9c8b7"/></g>
+              <g class="tk tk2"><circle cx="144" cy="62" r="5.6" fill="#fff" stroke="#cdb7a3" stroke-width="1.5"/><path class="ok" d="M141 62l2.4 2.6l4.4 -5.4"/><rect x="154" y="60" width="20" height="4" rx="2" fill="#d9c8b7"/></g>
+              <g class="tk tk3"><circle cx="144" cy="76" r="5.6" fill="#fff" stroke="#cdb7a3" stroke-width="1.5"/><path class="ok" d="M141 76l2.4 2.6l4.4 -5.4"/><path class="bad" d="M141.4 73.4l5.2 5.2M146.6 73.4l-5.2 5.2"/><rect x="154" y="74" width="24" height="4" rx="2" fill="#d9c8b7"/></g>
+            </g>
+          </g>
+
+          <!-- browsing: globe on palm + browser window -->
+          <g class="prop p-browsing">
+            <g class="bwin">
+              <rect x="14" y="30" width="62" height="44" rx="5" fill="#f6f1ea" stroke="#8b7a6a" stroke-width="2"/>
+              <path d="M14 35Q14 30 19 30H71Q76 30 76 35V40H14Z" fill="#d9cdbf"/>
+              <circle cx="21" cy="35" r="1.8" fill="#ff5f57"/><circle cx="27" cy="35" r="1.8" fill="#febc2e"/><circle cx="33" cy="35" r="1.8" fill="#28c840"/>
+              <rect x="38" y="32.4" width="32" height="5" rx="2.5" fill="#fff"/>
+              <g clip-path="url(#cBrowser)">
+                <rect x="19" y="45" width="22" height="14" rx="2" fill="#a9d3f3"/>
+                <rect x="45" y="45" width="26" height="3.6" rx="1.8" fill="#cdb7a3"/><rect x="45" y="51" width="20" height="3.6" rx="1.8" fill="#cdb7a3"/>
+                <rect class="link" x="19" y="63" width="22" height="4.6" rx="2.3" fill="#4b86e0"/><rect x="45" y="63" width="22" height="4.6" rx="2.3" fill="#4b86e0"/>
+              </g>
+              <circle class="ripple" cx="30" cy="66" r="4" fill="none" stroke="#ff7a59" stroke-width="2"/>
+              <path class="cursor" d="M0 0L0 14L3.6 10.6L6.2 16.4L8.6 15.4L6.2 9.8L11 9.8Z" fill="#2b2118" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>
+            </g>
+            <g class="globe">
+              <circle cx="150" cy="58" r="23" fill="url(#gGlobe)"/>
+              <g clip-path="url(#cGlobe)"><g class="cont">
+                <path id="contA" d="M124 50Q130 42 138 48Q142 54 136 58Q132 66 126 62Q121 56 124 50ZM144 66Q152 62 156 70Q154 80 148 78Q142 74 144 66ZM160 44Q168 38 176 44Q182 50 174 54Q166 56 160 52Z" fill="#7ccf8f"/>
+                <use href="#contA" x="60"/><use href="#contA" x="120"/>
+              </g></g>
+              <ellipse cx="143" cy="48" rx="8" ry="5" fill="url(#gHi)" transform="rotate(-30 143 48)"/>
+              <circle cx="150" cy="58" r="23" fill="none" stroke="#1f4f8c" stroke-width="2"/>
+              <ellipse cx="150" cy="58" rx="35" ry="9" fill="none" stroke="#cfe6ff" stroke-width="1.8" transform="rotate(-18 150 58)"/>
+              <g transform="translate(150 58)"><g class="orbit-a"><circle class="od od1" r="3.6" fill="#ffd166" stroke="#d99a09" stroke-width="1"/><circle class="od od2" r="3" fill="#ffffff" stroke="#9db8d3" stroke-width="1"/></g></g>
+            </g>
+          </g>
+
+          <!-- toolcall: socket -->
+          <g class="prop p-toolcall">
+            <g class="socket">
+              <rect x="165" y="130" width="30" height="38" rx="6" fill="#ece4d9" stroke="#a89a88" stroke-width="2"/>
+              <rect x="171" y="140" width="4.4" height="11" rx="2" fill="#2b2118"/><rect x="171" y="156" width="4.4" height="6" rx="2" fill="#2b2118"/>
+              <circle cx="188" cy="136" r="1.8" fill="#a89a88"/><circle cx="188" cy="162" r="1.8" fill="#a89a88"/>
+              <rect x="174" y="168" width="12" height="8" fill="#a89a88"/>
+            </g>
+            <g class="sparks" transform="translate(164 146)">
+              <use class="sp sp1" href="#spark4" fill="#ffd34d" x="0" y="0"/><use class="sp sp2" href="#spark4" fill="#fff" x="-4" y="-12"/><use class="sp sp3" href="#spark4" fill="#ffb02e" x="-6" y="11"/>
+            </g>
+          </g>
+
+          <!-- delegating: mini copies -->
+          <g class="prop p-delegating">
+            <g class="minis"></g>
+            <g class="signal"><path class="sg sg1" d="M146 109Q151 114 146 119"/><path class="sg sg2" d="M152 103Q161 114 152 125"/></g>
+          </g>
+        </g>
+
+        <!-- ================= TOP EFFECTS ================= -->
+        <g id="top">
+          <!-- thinking cloud -->
+          <g class="prop p-thinking">
+            <circle class="tb tb1" cx="124" cy="70" r="3.4" fill="#fff" stroke="#e1cfc2" stroke-width="1.6"/>
+            <circle class="tb tb2" cx="134" cy="58" r="5.4" fill="#fff" stroke="#e1cfc2" stroke-width="1.6"/>
+            <g class="tcloud">
+              <use href="#cloudShape" fill="#fff" stroke="#e1cfc2" stroke-width="4" stroke-linejoin="round"/>
+              <use href="#cloudShape" fill="#fff"/>
+              <g class="cgear" transform="translate(138 36)"><g class="gear2">
+                <circle r="5" fill="#d97757"/><circle r="7.3" fill="none" stroke="#d97757" stroke-width="3" stroke-dasharray="2.9 2.9"/><circle r="2" fill="#fff"/>
+              </g></g>
+              <circle class="cd cd1" cx="156" cy="37" r="3.2" fill="#d97757"/><circle class="cd cd2" cx="167" cy="37" r="3.2" fill="#d97757"/><circle class="cd cd3" cx="178" cy="37" r="3.2" fill="#d97757"/>
+            </g>
+          </g>
+
+          <!-- coding: pop-out code characters -->
+          <g class="prop p-codefx" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-weight="800" text-anchor="middle">
+            <text class="cc" x="68" y="150" style="--dx:-14px;--dy:-58px;--r:-18deg;--d:0s;--fs:15px;fill:#7fd1b9">&lt;</text>
+            <text class="cc" x="84" y="150" style="--dx:-26px;--dy:-52px;--r:12deg;--d:-.1s;--fs:18px;fill:#ffd166">/</text>
+            <text class="cc" x="100" y="150" style="--dx:-12px;--dy:-60px;--r:-8deg;--d:-.25s;--fs:16px;fill:#ff8fb1">{</text>
+            <text class="cc" x="116" y="150" style="--dx:26px;--dy:-54px;--r:16deg;--d:-.4s;--fs:14px;fill:#7aa2ff">;</text>
+            <text class="cc" x="132" y="150" style="--dx:16px;--dy:-56px;--r:-14deg;--d:-.55s;--fs:17px;fill:#c4a1ff">&gt;</text>
+            <text class="cc" x="76" y="150" style="--dx:-18px;--dy:-48px;--r:20deg;--d:-.65s;--fs:13px;fill:#ffffff">#</text>
+            <text class="cc" x="92" y="150" style="--dx:-30px;--dy:-44px;--r:-22deg;--d:-.78s;--fs:16px;fill:#7fd1b9">=</text>
+            <text class="cc" x="108" y="150" style="--dx:14px;--dy:-62px;--r:10deg;--d:-.9s;--fs:15px;fill:#ffd166">(</text>
+            <text class="cc" x="124" y="150" style="--dx:14px;--dy:-52px;--r:-12deg;--d:-.15s;--fs:14px;fill:#ff8fb1">)</text>
+            <text class="cc" x="140" y="150" style="--dx:20px;--dy:-64px;--r:18deg;--d:-.33s;--fs:16px;fill:#7aa2ff">}</text>
+            <text class="cc" x="60" y="150" style="--dx:-22px;--dy:-54px;--r:-10deg;--d:-.5s;--fs:14px;fill:#c4a1ff">[</text>
+            <text class="cc" x="148" y="150" style="--dx:22px;--dy:-48px;--r:14deg;--d:-.7s;--fs:14px;fill:#ffffff">]</text>
+          </g>
+
+          <!-- attention -->
+          <g class="prop p-attention">
+            <g class="emph"><path d="M52 78L40 68M148 78L160 68M44 98L30 96M156 98L170 96M100 70V58"/></g>
+            <g class="abub abub1">
+              <path d="M91 54L99 66L108 54Z" fill="#ffd23f" stroke="#e29a00" stroke-width="3" stroke-linejoin="round"/>
+              <circle cx="100" cy="36" r="21" fill="#ffd23f" stroke="#e29a00" stroke-width="3.2"/>
+              <path d="M92 53L99 63L109 53Z" fill="#ffd23f"/>
+              <rect x="96.8" y="24" width="6.4" height="16" rx="3.2" fill="#3a2218"/><circle cx="100" cy="46" r="3.6" fill="#3a2218"/>
+            </g>
+            <g class="abub abub2">
+              <circle cx="150" cy="62" r="13" fill="#ffd23f" stroke="#e29a00" stroke-width="2.6"/>
+              <path d="M144.6 58.4Q145 53.6 150 53.6Q155.2 53.6 155 58Q154.8 61 151.4 62.4Q150.2 63 150.2 65" stroke="#3a2218" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+              <circle cx="150.2" cy="69" r="1.9" fill="#3a2218"/>
+            </g>
+          </g>
+
+          <!-- error -->
+          <g class="prop p-error">
+            <g class="estars" transform="translate(100 76)">
+              <use class="es es1" href="#star5" fill="#ffd34d" stroke="#d99a09" stroke-width="1.2"/>
+              <use class="es es2" href="#star5" fill="#fff" stroke="#c9b8a6" stroke-width="1.2"/>
+              <use class="es es3" href="#star5" fill="#ff9f5a" stroke="#d9722b" stroke-width="1.2"/>
+            </g>
+            <g class="smoke">
+              <circle class="sm sm1" cx="62" cy="76" r="8" fill="#bdb3ab"/>
+              <circle class="sm sm2" cx="140" cy="76" r="10" fill="#aca29a"/>
+              <circle class="sm sm3" cx="100" cy="68" r="7" fill="#cfc6bf"/>
+            </g>
+          </g>
+
+          <!-- review: emphasis + sparkles -->
+          <g class="prop p-reviewfx">
+            <g class="reflines"><path d="M138 132L131 123M150 129L150 118M162 132L169 123"/></g>
+            <use class="rsp rsp1" href="#spark4" x="120" y="86" fill="#ffe46b"/>
+            <use class="rsp rsp2" href="#spark4" x="190" y="92" fill="#fff"/>
+            <use class="rsp rsp3" href="#spark4" x="176" y="86" fill="#ffe46b"/>
+            <use class="rsp rsp4" href="#spark4" x="30" y="60" fill="#ffe46b"/>
+          </g>
+
+          <!-- idle z's -->
+          <g class="prop p-zzz" font-family="-apple-system,system-ui,sans-serif" font-weight="800" fill="#ffffff" stroke="#6d84a8" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">
+            <text class="z z1" x="140" y="88" font-size="17">Z</text>
+            <text class="z z2" x="152" y="68" font-size="13">Z</text>
+            <text class="z z3" x="162" y="50" font-size="10">Z</text>
+          </g>
+
+          <!-- paused -->
+          <g class="prop p-paused">
+            <circle cx="170" cy="30" r="15" fill="#4b5058" stroke="#2f3338" stroke-width="2"/>
+            <rect x="163" y="22" width="5.6" height="16" rx="2.4" fill="#fff"/><rect x="172.4" y="22" width="5.6" height="16" rx="2.4" fill="#fff"/>
+          </g>
+        </g>
+      </svg>
+      <div id="fx" aria-hidden="true"></div>
+    </div>
+  </div>
+  <script src="pet.js"></script>
+</body>
+</html>
