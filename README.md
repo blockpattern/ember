@@ -1,117 +1,144 @@
-# Ember
+<h1 align="center">Ember</h1>
 
-A transparent, always-on-top desktop companion (macOS + Windows, Tauri v2) that reacts live to **Claude Code** and **Claude Chat** (Claude Desktop app).
+<p align="center">
+  A tiny desktop companion that reacts to <b>Claude Code</b> and <b>Claude</b> in real time.<br />
+  It codes, reads, searches and runs tests with Claude, then points at your screen when the work is ready to review.
+</p>
 
-```
-Claude Code hooks ──► ember-hook ─┐
-Claude Desktop logs ─► (notify watcher)├─► POST 127.0.0.1:47821/state ─► Tauri app ─► SVG pet
-Claude Desktop MCP ──► ember-mcp ─┤
-Claude Code in VS Code/JetBrains/Desktop Code tab uses the same hooks
-```
+<p align="center">
+  <a href="https://github.com/blockpattern/ember/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/blockpattern/ember/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-d97757.svg" /></a>
+  <img alt="Platforms" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-444.svg" />
+  <img alt="Built with Tauri" src="https://img.shields.io/badge/built%20with-Tauri%20v2-24c8db.svg" />
+</p>
 
-| Path | What |
+> Ember is an independent, open-source project. It is not affiliated with, endorsed by, or sponsored by Anthropic. "Claude" is a trademark of Anthropic.
+
+## What it does
+
+Ember is a small transparent character that floats above your other windows. It watches what Claude is doing and acts it out, so you can glance at the corner of your screen instead of the terminal.
+
+| What Claude is doing | What Ember does |
 |---|---|
-| `src-tauri/src/main.rs, state.rs, ui.rs` | Overlay window, native menu + tray, state machine, persistence |
-| `src-tauri/src/server.rs` | `POST /state`, `GET /health`, CORS (+ Private Network Access header) |
-| `src-tauri/src/watcher.rs` | Claude Desktop log watcher (`notify`) |
-| `src-tauri/src/bin/hook.rs` | `ember-hook` (Claude Code hook + `--install`) |
-| `src-tauri/src/bin/mcp.rs` | `ember-mcp` (stdio MCP bridge + `--install`) |
-| `src/` | Animated SVG frontend (plain HTML/CSS/JS, no bundler) |
-| `scripts/install.sh`, `install.ps1` | Build + wire everything up |
+| Thinking | Thought bubble, chin in hand |
+| Reading a file | Reads an open book |
+| Searching files (grep, glob) | Sweeps a magnifying glass over a stack of files |
+| Editing or writing code | Types at a laptop while code characters pop out of the screen |
+| Running a command | Works at a terminal |
+| Running tests | Ticks off a checklist |
+| Searching or fetching the web | Holds a globe |
+| Planning (todo lists, plan mode) | Writes a checklist |
+| Delegating to subagents | Sends mini copies of itself running |
+| Any other tool or MCP tool | Plugs in a tool |
+| Needs your input or permission | Jumps and waves |
+| Something failed | Dizzy, with stars |
+| **Finished, ready for you to review** | Points at a report on a laptop with both arms |
+| Idle | Naps in a bed, scrolls a phone, sips coffee, stretches, stargazes |
 
-## Requirements
+Click it for a playful reaction. Ready-for-review and attention states clear on their own once you come back to the app Claude is running in.
 
-Rust ≥ 1.77 (tested 1.100). macOS needs Xcode command line tools; Windows needs WebView2 (preinstalled on Win 11) and the MSVC build tools.
+## Install
 
-## Build and run
+Pre-built downloads will be published on the [Releases](https://github.com/blockpattern/ember/releases) page. Until then, build from source (see [Development](#development)).
 
-```bash
-cd src-tauri
-cargo build --release --bins        # builds ember, ember-hook, ember-mcp
-./target/release/ember         # the widget (macOS: lives in the menu bar, no Dock icon)
-```
+On first launch Ember opens a **Setup & Status** window that connects it to Claude. You can reopen it any time from the menu.
 
-Windows: `.\target\release\ember.exe`. For a packaged installer run `npm i && npm run icons && npm run build` (the bundled `icons/` are placeholders; `npm run icons` regenerates the full set from `icons/icon.png`).
+### Claude Code (terminal, VS Code, JetBrains, Claude Desktop Code tab)
 
-## Wire it up
+Click **Connect** in the Setup window. Ember copies a small hook program to a permanent per-user folder and registers it in `~/.claude/settings.json`. The window shows exactly what will change first; your existing settings and hooks are left alone, a backup is saved as `settings.json.bak`, and **Disconnect** removes it again.
 
-One command does steps 1 and 2 (it builds, then registers both binaries). Claude Code hooks apply to every client that reads `~/.claude/settings.json`: the terminal CLI, the VS Code / JetBrains extensions and the Claude Desktop Code tab:
-
-```bash
-scripts/install.sh                  # macOS / Linux
-```
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\install.ps1   # Windows
-```
-
-### 1. Claude Code, `~/.claude/settings.json`
+Prefer the command line? Run the app's executable (for a source build, `src-tauri/target/release/ember`):
 
 ```bash
-./src-tauri/target/release/ember-hook --install      # --uninstall to remove
+ember --connect       # register the hook
+ember --status        # show what is registered
+ember --disconnect    # remove it
 ```
 
-This adds the hook to `UserPromptSubmit`, `PreToolUse` (matcher `*`), `PermissionRequest` (matcher `*`), `Notification`, `Stop` and `SessionEnd`, replaces any earlier ember entries, keeps your other hooks, and saves a `settings.json.bak`. Manual equivalent for each event:
+### Claude Desktop Chat (macOS)
 
-```json
-{ "hooks": { "PreToolUse": [ { "matcher": "*", "hooks": [ { "type": "command", "command": "\"/abs/path/ember-hook\"" } ] } ] } }
+Ember detects when a Chat reply starts and finishes through the macOS Accessibility API. Click **Grant access** in the Setup window, then enable Ember under *System Settings → Privacy & Security → Accessibility*. It looks only for the Stop button and tool-status labels in the Claude window. It never reads or stores your messages.
+
+## Platform support
+
+| | macOS | Windows |
+|---|---|---|
+| Claude Code (all editors) | Yes | Yes |
+| Claude Desktop Chat, automatic | Yes (Accessibility) | Not yet |
+| Claude Desktop MCP activity (log watcher) | Yes | Yes |
+| Dismiss review/attention when you return | Yes | Not yet (they time out) |
+
+## Privacy and security
+
+- Everything stays on your computer. Ember makes **no network requests** and has no telemetry or accounts.
+- Hooks and the Accessibility watcher talk to Ember over `127.0.0.1:47821`. The server only accepts loopback requests and sends no CORS headers, so web pages cannot read or drive it. Any process on your own machine can still post a state; that is by design.
+- The status bubble can show file names and commands. Turn on **Hide Details** in the menu when screen sharing.
+- The only file Ember edits outside its own folder is `~/.claude/settings.json`, and only to add or remove its own hook entries.
+
+See [SECURITY.md](SECURITY.md) to report a vulnerability.
+
+## Using it
+
+Right-click the character (or use the menu-bar / tray icon) for: Pause Animations, Always on Top, Lock Position, Click-Through Mode, Show Status Bubble, Hide Details, Snap to Corner, Size, Preview State, Launch at Login, Setup & Status, Hide/Show and Quit.
+
+- **Size:** Tiny 40 px to Huge 320 px, or **Custom (slider)** from 40 to 400 px. Hold Ctrl/Cmd/Option and scroll over the character to resize.
+- **Move:** drag it anywhere. It stays inside the visible screen.
+- **Click-Through** makes the character ignore the mouse; use the menu-bar/tray icon to turn it off.
+- **Preview State** plays any state so you can see the animations.
+
+## How it works
+
+Three signal sources feed one small state machine. A frontend renders the result.
+
+```
+Claude Code hooks ──► ember-hook ──────┐
+Claude Desktop (Accessibility) ────────┼─► state machine ─► animated SVG overlay
+Claude Desktop MCP logs ───────────────┘
 ```
 
-Restart running Claude Code sessions (or open `/hooks`) so they pick it up. Test without Claude: `ember-hook --send coding "hello"`.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the event mapping, state timeouts and arbitration rules.
 
-| Event / tool | State |
-|---|---|
-| `UserPromptSubmit`, `PostToolUse` | thinking |
-| `Read`, `LS` | reading |
-| `Grep`, `Glob` | searching |
-| `Edit`, `Write` | coding |
-| `Bash` (test runners) | testing |
-| `Bash` (anything else) | running |
-| `WebSearch`, `WebFetch` | browsing |
-| `Task` / `Agent` | delegating |
-| `TodoWrite`, plan mode | planning |
-| any other tool / MCP tool | toolcall |
-| `PermissionRequest`, `Notification`, `AskUserQuestion` | attention |
-| `PostToolUseFailure`, `StopFailure` | error |
-| `Stop` | **review** (reply finished, go look; holds until your next prompt) |
-| `SessionEnd` | idle (random activity: bed, phone, coffee, stretch, stargaze) |
-
-### 2. Claude Desktop MCP bridge, `claude_desktop_config.json`
+### Local API
 
 ```bash
-./src-tauri/target/release/ember-mcp --install       # --uninstall to remove
+curl -X POST 127.0.0.1:47821/state \
+  -H 'content-type: application/json' \
+  -d '{"source":"code","state":"coding","detail":"main.rs"}'
 ```
 
-Adds this under `mcpServers` (file: `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS, `%APPDATA%\Claude\claude_desktop_config.json` on Windows; a `.bak` is kept):
+`source` is `code` or `chat`. `state` is one of `idle thinking reading searching coding running testing browsing planning delegating toolcall attention review error`. `GET /state` returns the current state. An unknown state returns `400`.
 
-```json
-{ "mcpServers": { "ember": { "command": "/abs/path/ember-mcp", "args": [] } } }
-```
+## Development
 
-Fully quit and reopen Claude Desktop. The server exposes `set_pet_status(state, detail?)` and `pet_ping()`; any call pings the pet as *Chat*. To make Claude use it on its own, add to your preferences or a Project's instructions: *"At the start of each reply call `set_pet_status` with state `thinking`, and call it with `idle` when finished."*
-
-### 3. Claude Desktop Chat (automatic)
-
-Two automatic sources, no setup beyond one permission:
-
-- **Accessibility watcher (macOS):** the pet reads Claude Desktop's window for the "Stop" button and tool-status text to know when Chat is generating and what it's doing, and shows `review` when the reply finishes. On first launch macOS asks for **Accessibility** access: allow `ember` in System Settings > Privacy & Security > Accessibility (it starts working without a restart). It never reads or stores message text. Debug: run with `EMBER_AX_DEBUG=1`.
-- **Log watcher:** MCP tool calls in `~/Library/Logs/Claude` (macOS) or `%APPDATA%\Claude\logs` / `%LOCALAPPDATA%\Claude\Logs` (Windows) map to states. Windows has no Accessibility watcher yet.
-- The MCP bridge (`ember-mcp`) stays available if you want Claude to report state explicitly; it is optional.
-
-## Using the widget
-
-Right-click the pet (or use the menu-bar/tray icon) for: status header, Pause Animations, Always on Top, Lock Position, Click-Through Mode, Show Status Bubble, Snap to Corner, Size (Tiny 40px to Huge 320px, or **Custom (slider)** from 40 to 400px; also Ctrl/Cmd/Option + scroll over the pet), Preview State, Launch at Login, Hide/Show, Quit. Settings and position persist. With **Click-Through** on you can't right-click the pet, so use the tray icon to turn it off.
-
-States fall back to idle after silence (60 s for tools, 3 min for thinking, 15 min for review, 10 min for attention).
-
-## Local API
+Requirements: Rust 1.82 or newer. macOS needs the Xcode command line tools; Windows needs the MSVC build tools and WebView2.
 
 ```bash
-curl -X POST 127.0.0.1:47821/state -H 'content-type: application/json' \
-  -d '{"source":"chat","state":"browsing","detail":"searching the web"}'
+git clone https://github.com/blockpattern/ember.git
+cd ember/src-tauri
+cargo run                      # run the widget
+cargo test --bins              # unit tests
+cargo fmt --check && cargo clippy --all-targets -- -D warnings
+cargo build --release --bins   # ember, ember-hook, ember-mcp
 ```
 
-`source`: `code` | `chat`. `state`: `idle thinking reading searching coding running testing browsing planning delegating toolcall attention review error`. Bad state returns 400.
+The frontend is plain HTML, CSS and SVG in `src/`, with no build step. To iterate on the animations without the desktop shell, serve the folder and open it in a browser:
 
-## Preview the frontend in a browser
+```bash
+python3 -m http.server -d src 8000
+# http://localhost:8000/index.html?state=review&size=240
+# http://localhost:8000/index.html?state=idle&variant=bed
+```
 
-Serve `src/` (`python3 -m http.server -d src`) and open `/index.html` to cycle every state, or pin one: `?state=review&size=240&corner=tl` or `?state=idle&variant=bed`, add `&paused` to see the paused look.
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+
+## Troubleshooting
+
+**The pet never reacts to Claude Code.** Open **Setup & Status** and check the Claude Code card. If it says *Needs repair*, press Repair. Also check that `disableAllHooks` is not set in `settings.json` or a managed policy.
+
+**Chat detection does nothing.** Confirm Ember is enabled under Accessibility, then run it with `EMBER_AX_DEBUG=1` to print node counts and generation transitions (never message text).
+
+**macOS says the app is from an unidentified developer.** Until releases are signed, approve it once under *System Settings → Privacy & Security → Open Anyway*.
+
+## License
+
+[MIT](LICENSE)
