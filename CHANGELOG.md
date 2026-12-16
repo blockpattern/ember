@@ -17,5 +17,9 @@ All notable changes to this project are documented here. The format follows
 - Size from 40 px to 400 px (presets, slider, Ctrl/Cmd/Option + scroll), Hide Details for screen sharing.
 - Headless setup commands: `ember --connect`, `--disconnect`, `--status`.
 
+### Build
+- Release pipeline: macOS (Apple Silicon and Intel) `.dmg` and Windows installer built by GitHub Actions on version tags, attached to a draft release with SHA-256 checksums.
+- New app icon; bundle identifier is `io.github.blockpattern.ember`.
+
 ### Security
 - Local server accepts loopback requests only, sends no CORS headers, and rejects non-loopback `Host` headers.

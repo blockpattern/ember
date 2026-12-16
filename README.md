@@ -39,7 +39,22 @@ Click it for a playful reaction. Ready-for-review and attention states clear on 
 
 ## Install
 
-Pre-built downloads will be published on the [Releases](https://github.com/blockpattern/ember/releases) page. Until then, build from source (see [Development](#development)).
+Download the latest installer from the [Releases](https://github.com/blockpattern/ember/releases) page:
+
+| Platform | File |
+|---|---|
+| macOS, Apple Silicon (M1 and later) | `Ember_x.y.z_aarch64.dmg` |
+| macOS, Intel | `Ember_x.y.z_x64.dmg` |
+| Windows 10/11 | `Ember_x.y.z_x64-setup.exe` |
+
+Verify a download against `SHA256SUMS.txt` on the same page if you like (`shasum -a 256 -c SHA256SUMS.txt`).
+
+**The installers are not code-signed yet**, so your OS will warn you the first time:
+
+- **macOS:** drag Ember to Applications and open it. If macOS blocks it, go to *System Settings → Privacy & Security*, scroll down and click **Open Anyway**. Or run `xattr -dr com.apple.quarantine /Applications/Ember.app` once.
+- **Windows:** if SmartScreen appears, click **More info → Run anyway**. Ember installs for your user only and needs no administrator rights.
+
+You can also build from source (see [Development](#development)).
 
 On first launch Ember opens a **Setup & Status** window that connects it to Claude. You can reopen it any time from the menu.
 
@@ -137,7 +152,11 @@ Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 **Chat detection does nothing.** Confirm Ember is enabled under Accessibility, then run it with `EMBER_AX_DEBUG=1` to print node counts and generation transitions (never message text).
 
-**macOS says the app is from an unidentified developer.** Until releases are signed, approve it once under *System Settings → Privacy & Security → Open Anyway*.
+**macOS says the app is damaged or from an unidentified developer.** Releases are not signed yet. Approve it once under *System Settings → Privacy & Security → Open Anyway*, or run the `xattr` command in the Install section.
+
+**Accessibility access stops working after an update.** Because the app is not signed with a stable certificate, macOS can treat each update as a new app. Remove Ember from the Accessibility list, add it again, and restart Ember.
+
+**Uninstalling.** Click **Disconnect** in Setup & Status first so the hook entries are removed from `~/.claude/settings.json`, then delete the app. The leftover hook program in Ember's data folder is harmless.
 
 ## License
 

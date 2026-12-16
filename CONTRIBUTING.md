@@ -40,3 +40,16 @@ Both have unit tests over synthetic input; please add a case when you change the
 ## Privacy rules for contributions
 
 Ember must stay local-only. Do not add network calls, telemetry, or code that reads or stores message content. Anything that edits files outside Ember's own folder must be opt-in, show what it will change, and be reversible.
+
+## Releasing (maintainers)
+
+```bash
+scripts/bump-version.sh 0.2.0      # updates Cargo.toml, tauri.conf.json, package.json, Cargo.lock
+# move the Unreleased notes in CHANGELOG.md under "## [0.2.0]", then:
+git commit -am "chore: release v0.2.0"
+git tag v0.2.0 && git push origin main v0.2.0
+```
+
+The *Release* workflow builds a macOS (Apple Silicon and Intel) `.dmg` and a Windows installer, checks that the tag matches the app version, and attaches everything plus `SHA256SUMS.txt` to a **draft** GitHub release. Review it, then publish it. Run the workflow manually from the Actions tab with no tag to test the builds without creating a release.
+
+To build an installer locally: `scripts/prepare-sidecar.sh && cd src-tauri && cargo tauri build --bundles dmg --config tauri.bundle.conf.json` (use `--bundles nsis` on Windows; needs `cargo install tauri-cli --version "^2" --locked`).
