@@ -131,9 +131,9 @@ Requirements: Rust 1.82 or newer. macOS needs the Xcode command line tools; Wind
 git clone https://github.com/blockpattern/ember.git
 cd ember/src-tauri
 cargo run                      # run the widget
-cargo test --bins              # unit tests
+cargo test --bins --features mcp   # unit tests
 cargo fmt --check && cargo clippy --all-targets -- -D warnings
-cargo build --release --bins   # ember, ember-hook, ember-mcp
+cargo build --release --bins   # ember and ember-hook (add --features mcp for ember-mcp)
 ```
 
 The frontend is plain HTML, CSS and SVG in `src/`, with no build step. To iterate on the animations without the desktop shell, serve the folder and open it in a browser:

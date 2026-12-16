@@ -9,9 +9,9 @@ You need Rust 1.82 or newer (macOS: Xcode command line tools; Windows: MSVC buil
 ```bash
 cd src-tauri
 cargo run                                       # run the widget
-cargo test --bins                               # unit tests
+cargo test --bins --features mcp                # unit tests
 cargo fmt --check                               # formatting
-cargo clippy --all-targets -- -D warnings       # lints
+cargo clippy --all-targets --features mcp -- -D warnings  # lints
 ```
 
 CI runs the same checks on macOS and Windows.

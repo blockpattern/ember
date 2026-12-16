@@ -25,6 +25,8 @@ path = "src/bin/hook.rs"
 [[bin]]
 name = "ember-mcp"
 path = "src/bin/mcp.rs"
+# Optional status bridge for Claude Desktop; not shipped in installers.
+required-features = ["mcp"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -43,6 +45,8 @@ notify = "6"
 # Lets a plain `cargo run` / `cargo build --release` embed the frontend.
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
+# Build the optional ember-mcp bridge (cargo build --features mcp).
+mcp = []
 
 [profile.release]
 opt-level = "s"
