@@ -63,6 +63,7 @@ pub struct Status {
     pub autostart: bool,
     pub hide_details: bool,
     pub status_text: state::StatusText,
+    pub color: state::PetColor,
     pub onboarded: bool,
 }
 
@@ -133,6 +134,7 @@ pub fn setup_status(app: AppHandle) -> Status {
         autostart: app.autolaunch().is_enabled().unwrap_or(false),
         hide_details: s.hide_details,
         status_text: s.status_text,
+        color: s.color,
         onboarded: s.onboarded,
     }
 }
@@ -182,6 +184,11 @@ pub fn set_hide_details(app: AppHandle, on: bool) {
 #[tauri::command]
 pub fn set_status_text(app: AppHandle, mode: state::StatusText) {
     ui::set_status_text(&app, mode);
+}
+
+#[tauri::command]
+pub fn set_color(app: AppHandle, color: state::PetColor) {
+    ui::set_color(&app, color);
 }
 
 #[tauri::command]

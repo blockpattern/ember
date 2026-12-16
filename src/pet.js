@@ -69,6 +69,7 @@
   function renderConfig() {
     cfg.size = clamp(Math.round(+cfg.size || 120), SIZE_MIN, SIZE_MAX);
     root.style.setProperty("--size", cfg.size + "px");
+    root.dataset.skin = cfg.color === "white" ? "white" : "orange";
     root.classList.remove("br", "bl", "tr", "tl");
     root.classList.add(CORNER[cfg.corner] || "br");
     root.dataset.state = cfg.paused ? "paused" : cur.state;
@@ -336,10 +337,12 @@
     //   ?state=review   pin a state            &variant=phone  pin an idle variant
     //   &size=240       pet size (40..400)     &corner=tl|tr|bl|br
     //   &paused         paused look            &detail=text    card text      &cycle=3000  demo step in ms
+    //   &skin=white     white Ember
     //   &agents=3 &working=2 &review=1  counts   &status=auto|hover|off   &hover  force the hover card
     const q = new URLSearchParams(location.search);
     if (q.has("paused")) cfg.paused = true;
     if (q.get("status")) cfg.status_text = q.get("status");
+    if (q.get("skin")) cfg.color = q.get("skin");
     // The webview has no native hover here, so use real mouse events in the browser preview.
     if (q.has("hover")) hover = true;
     stage.addEventListener("mouseenter", () => { hover = true; renderCard(); });

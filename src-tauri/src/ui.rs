@@ -1,7 +1,7 @@
 //! Native menu (shared by the right-click popup and the tray icon), window
 //! placement and settings persistence.
 
-use crate::state::{self, Corner, Settings, Snapshot, StatePayload, StatusText};
+use crate::state::{self, Corner, PetColor, Settings, Snapshot, StatePayload, StatusText};
 use tauri::menu::{
     CheckMenuItem, CheckMenuItemBuilder, ContextMenu, Menu, MenuBuilder, MenuItem, MenuItemBuilder,
     SubmenuBuilder,
@@ -27,6 +27,7 @@ pub struct Handles {
     lock: CheckMenuItem<Wry>,
     click: CheckMenuItem<Wry>,
     status: [(StatusText, CheckMenuItem<Wry>); 3],
+    color: [(PetColor, CheckMenuItem<Wry>); 2],
     hide: CheckMenuItem<Wry>,
     autostart: CheckMenuItem<Wry>,
     visibility: MenuItem<Wry>,
@@ -78,6 +79,31 @@ pub fn load_settings(app: &AppHandle) -> Settings {
         .unwrap_or_default();
     s.migrate();
     s
+}
+
+fn color_id(c: PetColor) -> &'static str {
+    match c {
+        PetColor::Orange => "orange",
+        PetColor::White => "white",
+    }
+}
+
+fn color_from_id(id: &str) -> PetColor {
+    match id {
+        "white" => PetColor::White,
+        _ => PetColor::Orange,
+    }
+}
+
+/// Change Ember's colour from the menu or the Setup window, keeping both in sync.
+pub fn set_color(app: &AppHandle, color: PetColor) {
+    state::update_settings(app, |s| s.color = color);
+    if let Some(h) = app.try_state::<Handles>() {
+        for (c, item) in &h.color {
+            let _ = item.set_checked(*c == color);
+        }
+    }
+    state::emit_config(app);
 }
 
 fn status_id(m: StatusText) -> &'static str {
@@ -144,6 +170,10 @@ pub fn setup(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
         )
     });
     let hide = check("hide", "Hide Details (screen sharing)", s.hide_details)?;
+    let color = [(PetColor::Orange, "Orange"), (PetColor::White, "White")].map(|(c, label)| {
+        let id = format!("color:{}", color_id(c));
+        (c, check(&id, label, s.color == c).expect("menu item"))
+    });
     let setup = MenuItemBuilder::with_id("setup", "Setup & Status…").build(app)?;
     let autostart = check(
         "autostart",
@@ -176,6 +206,10 @@ pub fn setup(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
         .text("size:320", "Huge 320px")
         .separator()
         .text("size:custom", "Custom (slider)…")
+        .build()?;
+    let color_menu = SubmenuBuilder::new(app, "Color")
+        .item(&color[0].1)
+        .item(&color[1].1)
         .build()?;
     let status_menu = SubmenuBuilder::new(app, "Status Text")
         .item(&status[0].1)
@@ -214,6 +248,7 @@ pub fn setup(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
         .item(&top)
         .item(&lock)
         .item(&click)
+        .item(&color_menu)
         .item(&status_menu)
         .item(&hide)
         .separator()
@@ -245,6 +280,7 @@ pub fn setup(app: &AppHandle, s: &Settings) -> tauri::Result<()> {
         lock,
         click,
         status,
+        color,
         hide,
         autostart,
         visibility,
@@ -335,6 +371,8 @@ fn on_menu(app: &AppHandle, id: &str) {
                 } else if let Ok(px) = n.parse::<u32>() {
                     set_size_inner(app, px);
                 }
+            } else if let Some(c) = id.strip_prefix("color:") {
+                set_color(app, color_from_id(c));
             } else if let Some(mode) = id.strip_prefix("status:") {
                 set_status_text(app, status_from_id(mode));
             } else if let Some(n) = id.strip_prefix("preview:agents:") {

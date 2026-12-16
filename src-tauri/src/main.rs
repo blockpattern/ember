@@ -58,6 +58,7 @@ fn main() {
             integrations::set_autostart,
             integrations::set_hide_details,
             integrations::set_status_text,
+            integrations::set_color,
             integrations::preview_state,
             integrations::finish_setup,
             integrations::open_setup_window

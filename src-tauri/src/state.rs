@@ -61,6 +61,15 @@ pub enum StatusText {
     Off,
 }
 
+/// Ember's colour.
+#[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum PetColor {
+    #[default]
+    Orange,
+    White,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -71,6 +80,7 @@ pub struct Settings {
     pub locked: bool,
     pub click_through: bool,
     pub status_text: StatusText,
+    pub color: PetColor,
     /// Legacy on/off flag from v0.1.0; migrated into `status_text` on load.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bubble: Option<bool>,
@@ -95,6 +105,7 @@ impl Default for Settings {
             locked: false,
             click_through: false,
             status_text: StatusText::Auto,
+            color: PetColor::Orange,
             bubble: None,
             hidden: false,
             pos: None,
@@ -178,6 +189,7 @@ pub struct StatePayload {
 pub struct ConfigPayload {
     pub paused: bool,
     pub status_text: StatusText,
+    pub color: PetColor,
     pub locked: bool,
     pub size: u32,
     pub corner: Corner,
@@ -350,6 +362,7 @@ pub fn config_of(s: &Settings) -> ConfigPayload {
     ConfigPayload {
         paused: s.paused,
         status_text: s.status_text,
+        color: s.color,
         locked: s.locked,
         size: s.size,
         corner: s.corner,
@@ -618,5 +631,43 @@ mod focus_tests {
             Some("com.apple.Terminal"),
             S3
         )); // needs 6s
+    }
+}
+
+#[cfg(test)]
+mod settings_tests {
+    use super::*;
+
+    fn load(json: &str) -> Settings {
+        let mut s: Settings = serde_json::from_str(json).expect("valid settings json");
+        s.migrate();
+        s
+    }
+
+    #[test]
+    fn new_settings_default_to_orange_and_auto_status() {
+        let s = load("{}");
+        assert_eq!(s.color, PetColor::Orange);
+        assert_eq!(s.status_text, StatusText::Auto);
+    }
+
+    #[test]
+    fn color_round_trips() {
+        let s = load(r#"{"color":"white"}"#);
+        assert_eq!(s.color, PetColor::White);
+        let again: Settings = serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
+        assert_eq!(again.color, PetColor::White);
+    }
+
+    #[test]
+    fn legacy_bubble_flag_is_migrated() {
+        assert_eq!(
+            load(r#"{"bubble":false,"size":150}"#).status_text,
+            StatusText::Off
+        );
+        assert_eq!(load(r#"{"bubble":true}"#).status_text, StatusText::Auto);
+        let migrated = load(r#"{"bubble":false}"#);
+        assert!(migrated.bubble.is_none());
+        assert!(!serde_json::to_string(&migrated).unwrap().contains("bubble"));
     }
 }

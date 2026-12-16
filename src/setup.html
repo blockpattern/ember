@@ -56,6 +56,12 @@
   <section class="card">
     <div class="head"><h2>Preferences</h2></div>
     <label class="opt"><input type="checkbox" id="autostart" /> Launch at login</label>
+    <label class="opt">Color
+      <select id="color">
+        <option value="orange">Orange</option>
+        <option value="white">White</option>
+      </select>
+    </label>
     <label class="opt">Status text
       <select id="status">
         <option value="auto">Show on activity (and on hover)</option>
@@ -112,7 +118,7 @@
     } else {
       chip($('chat-chip'), 'Needs permission', 'bad'); $('chat-btn').hidden = false; $('chat-steps').hidden = !accessAsked;
     }
-    $('autostart').checked = s.autostart; $('hide').checked = s.hide_details; $('status').value = s.status_text || 'auto';
+    $('autostart').checked = s.autostart; $('hide').checked = s.hide_details; $('status').value = s.status_text || 'auto'; $('color').value = s.color || 'orange';
   }
 
   const refresh = () => inv('setup_status').then(render).catch(() => {});
@@ -122,6 +128,7 @@
   $('code-off').onclick = () => act($('code-off'), () => inv('disconnect_code'));
   $('chat-btn').onclick = async () => { accessAsked = true; await inv('request_accessibility'); setTimeout(() => inv('open_accessibility_settings'), 600); $('chat-steps').hidden = false; };
   $('autostart').onchange = (e) => inv('set_autostart', { on: e.target.checked }).then(refresh);
+  $('color').onchange = (e) => inv('set_color', { color: e.target.value }).then(refresh);
   $('status').onchange = (e) => inv('set_status_text', { mode: e.target.value }).then(refresh);
   $('hide').onchange = (e) => inv('set_hide_details', { on: e.target.checked }).then(refresh);
   $('skip').onclick = $('done').onclick = () => inv('finish_setup');
